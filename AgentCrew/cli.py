@@ -302,6 +302,8 @@ def cmd_evolve_follow_up(args: argparse.Namespace) -> int:
         print(f"Transaction: {payload['transaction_id']}")
         print(f"Next action: {payload['next_action']}")
         print(f"Follow-up proposals: {payload['proposal_count']}")
+        if payload.get("skipped_count"):
+            print(f"Skipped duplicates: {payload['skipped_count']}")
         for proposal in payload["proposals"]:
             print(f"- {proposal['proposal_id']} [{proposal['target']['domain']}] {proposal['goal']}")
     return 0

@@ -55,10 +55,16 @@ class EvolutionPipeline:
         transaction_id = self.ledger.new_transaction_id("followup")
         recommendations = self.recommend_next_actions(limit=limit)
         targets = {target.domain: target for target in built_in_targets()}
+        existing_sources = self._existing_followup_sources()
         proposals: list[EvolutionProposal] = []
+        skipped: list[dict[str, Any]] = []
 
         for recommendation in recommendations["recommendations"]:
             if recommendation["action"] == "keep":
+                continue
+            source_key = self._followup_source_key(recommendation)
+            if source_key in existing_sources:
+                skipped.append({"source": source_key, "reason": "follow-up proposal already exists"})
                 continue
             target = targets[self._followup_domain(recommendation)]
             proposal = EvolutionProposal(
@@ -78,12 +84,15 @@ class EvolutionPipeline:
             )
             self.proposal_store.add(proposal)
             proposals.append(proposal)
+            existing_sources.add(source_key)
 
         payload = {
             "limit": limit,
             "next_action": recommendations["next_action"],
             "proposal_count": len(proposals),
             "proposals": [proposal.to_dict() for proposal in proposals],
+            "skipped_count": len(skipped),
+            "skipped": skipped,
             "recommendations": recommendations["recommendations"],
         }
         self.ledger.append(
@@ -114,6 +123,19 @@ class EvolutionPipeline:
         reasons = recommendation.get("metadata", {}).get("reasons", [])
         reason_text = "; ".join(reasons) if reasons else recommendation["reason"]
         return f"{recommendation['reason']} Evidence: {reason_text}"
+
+    def _followup_source_key(self, recommendation: dict[str, Any]) -> str:
+        return recommendation.get("report_id") or recommendation.get("transaction_id") or "unknown"
+
+    def _existing_followup_sources(self) -> set[str]:
+        sources: set[str] = set()
+        for proposal in self.proposal_store.load():
+            if proposal.metadata.get("operation") != "followup_plan":
+                continue
+            source = proposal.metadata.get("source_report_id") or proposal.metadata.get("source_transaction_id")
+            if source:
+                sources.add(source)
+        return sources
 
     def status(self, limit: int = 20) -> dict[str, Any]:
         git_status = self.git.status().to_dict()

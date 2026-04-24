@@ -572,3 +572,29 @@ def test_pipeline_skips_followup_when_recommendations_are_keep(tmp_path):
     assert result["proposal_count"] == 0
     assert pipeline.proposal_store.summarize()["proposal_count"] == 0
     assert pipeline.ledger.summarize()["latest_status"] == "skipped"
+
+
+def test_pipeline_deduplicates_followup_proposals_by_report(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append(
+        "tx-fail",
+        "proposal_apply",
+        "failed",
+        "rolled back",
+        {"proposal_id": "proposal-fail", "validation": {"results": [{"passed": False}]}},
+    )
+
+    first = pipeline.create_followup_proposals()
+    second = pipeline.create_followup_proposals()
+
+    assert first["proposal_count"] == 1
+    assert second["proposal_count"] == 0
+    assert second["skipped_count"] == 1
+    assert pipeline.proposal_store.summarize()["proposal_count"] == 1
