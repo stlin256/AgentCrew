@@ -405,3 +405,5 @@ python -m pytest
 ```
 
 CI runs the same checks across Windows, Linux, and macOS for Python 3.10-3.13.
+
+Configuration files and environment overrides are documented in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).

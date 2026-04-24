@@ -7,6 +7,7 @@
 - [Architecture](#architecture)
 - [API Reference](#api-reference)
 - [Configuration](#configuration)
+- [Configuration Guide](CONFIGURATION.md)
 - [Examples](#examples)
 - [CLI](CLI.md)
 - [Iteration Plan](ITERATION_PLAN.md)

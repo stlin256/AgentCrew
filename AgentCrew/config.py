@@ -1,0 +1,95 @@
+﻿"""Configuration loading helpers for AgentCrew."""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from typing import Any, Mapping
+
+import yaml
+
+ENV_PREFIX = "AGENTCREW_"
+DEFAULT_CONFIG_FILENAMES = ("agentcrew.yaml", "agentcrew.yml", "agentcrew.json")
+
+
+@dataclass(slots=True)
+class AgentCrewConfig:
+    """Runtime configuration for common AgentCrew entry points."""
+
+    team_config: str = "data/agent_teams.json"
+    state_dir: str = "data"
+    call_log_db: str | None = None
+    log_level: str = "INFO"
+    vector_backend: str = "memory"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def find_config_file(start_dir: str | Path = ".") -> Path | None:
+    """Find the first supported AgentCrew config file in a directory."""
+    base = Path(start_dir)
+    for filename in DEFAULT_CONFIG_FILENAMES:
+        candidate = base / filename
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def load_config(path: str | Path | None = None, env: Mapping[str, str] | None = None) -> AgentCrewConfig:
+    """Load configuration from defaults, an optional file, and environment variables.
+
+    Precedence is: defaults < config file < environment variables.
+    If `path` is omitted, `AGENTCREW_CONFIG` is honored first, then the current
+    directory is searched for `agentcrew.yaml`, `agentcrew.yml`, or `agentcrew.json`.
+    """
+    env = env or os.environ
+    config_data: dict[str, Any] = {}
+
+    resolved_path = _resolve_config_path(path, env)
+    if resolved_path:
+        config_data.update(_read_config_file(resolved_path))
+
+    config_data.update(_read_env_overrides(env))
+    valid_keys = {field.name for field in fields(AgentCrewConfig)}
+    filtered = {key: value for key, value in config_data.items() if key in valid_keys}
+    return AgentCrewConfig(**filtered)
+
+
+def _resolve_config_path(path: str | Path | None, env: Mapping[str, str]) -> Path | None:
+    if path:
+        return Path(path).expanduser()
+
+    env_path = env.get(f"{ENV_PREFIX}CONFIG")
+    if env_path:
+        return Path(env_path).expanduser()
+
+    return find_config_file()
+
+
+def _read_config_file(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        raise FileNotFoundError(f"AgentCrew config file not found: {path}")
+
+    suffix = path.suffix.lower()
+    text = path.read_text(encoding="utf-8")
+    if suffix == ".json":
+        data = json.loads(text) if text.strip() else {}
+    elif suffix in {".yaml", ".yml"}:
+        data = yaml.safe_load(text) or {}
+    else:
+        raise ValueError(f"Unsupported AgentCrew config file type: {path.suffix}")
+
+    if not isinstance(data, dict):
+        raise ValueError("AgentCrew config must be a mapping/object.")
+    return data
+
+
+def _read_env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
+    overrides: dict[str, Any] = {}
+    for field in fields(AgentCrewConfig):
+        env_name = f"{ENV_PREFIX}{field.name.upper()}"
+        if env_name in env:
+            overrides[field.name] = env[env_name]
+    return overrides
