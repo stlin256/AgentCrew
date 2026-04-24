@@ -2,6 +2,7 @@
 
 import pytest
 
+from AgentCrew import AgentCrewConfigError
 from AgentCrew.config import AgentCrewConfig, find_config_file, load_config
 
 
@@ -47,5 +48,12 @@ def test_find_config_file(tmp_path):
 def test_rejects_unsupported_config_type(tmp_path):
     config_path = tmp_path / "agentcrew.toml"
     config_path.write_text("state_dir = 'data'\n", encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(AgentCrewConfigError):
+        load_config(config_path, env={})
+
+
+def test_rejects_non_mapping_config(tmp_path):
+    config_path = tmp_path / "agentcrew.yaml"
+    config_path.write_text("- not\n- a\n- mapping\n", encoding="utf-8")
+    with pytest.raises(AgentCrewConfigError):
         load_config(config_path, env={})

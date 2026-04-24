@@ -8,6 +8,7 @@
 - [API Reference](#api-reference)
 - [Configuration](#configuration)
 - [Configuration Guide](CONFIGURATION.md)
+- [Error Handling](ERROR_HANDLING.md)
 - [Examples](#examples)
 - [CLI](CLI.md)
 - [Iteration Plan](ITERATION_PLAN.md)

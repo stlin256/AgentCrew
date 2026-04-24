@@ -9,6 +9,8 @@ from typing import Any, Mapping
 
 import yaml
 
+from .errors import AgentCrewConfigError
+
 ENV_PREFIX = "AGENTCREW_"
 DEFAULT_CONFIG_FILENAMES = ("agentcrew.yaml", "agentcrew.yml", "agentcrew.json")
 
@@ -70,7 +72,7 @@ def _resolve_config_path(path: str | Path | None, env: Mapping[str, str]) -> Pat
 
 def _read_config_file(path: Path) -> dict[str, Any]:
     if not path.exists():
-        raise FileNotFoundError(f"AgentCrew config file not found: {path}")
+        raise AgentCrewConfigError(f"AgentCrew config file not found: {path}")
 
     suffix = path.suffix.lower()
     text = path.read_text(encoding="utf-8")
@@ -79,10 +81,10 @@ def _read_config_file(path: Path) -> dict[str, Any]:
     elif suffix in {".yaml", ".yml"}:
         data = yaml.safe_load(text) or {}
     else:
-        raise ValueError(f"Unsupported AgentCrew config file type: {path.suffix}")
+        raise AgentCrewConfigError(f"Unsupported AgentCrew config file type: {path.suffix}")
 
     if not isinstance(data, dict):
-        raise ValueError("AgentCrew config must be a mapping/object.")
+        raise AgentCrewConfigError("AgentCrew config must be a mapping/object.")
     return data
 
 

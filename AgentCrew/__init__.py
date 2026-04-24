@@ -22,6 +22,13 @@ from .dependency_graph import DependencyGraph, get_dependency_graph
 from .connection_pool import ConnectionPool, PoolManager, get_pool_manager, create_pool
 from .persistence import StateManager, JSONFileBackend, SQLiteBackend, get_state_manager
 from .config import AgentCrewConfig, find_config_file, load_config
+from .errors import (
+    AgentCrewCommunicationError,
+    AgentCrewConfigError,
+    AgentCrewError,
+    AgentCrewPersistenceError,
+    AgentCrewTaskError,
+)
 
 from .self_inspector import CodeInspector, run_inspection
 from .self_iteration import AutoFixer, run_auto_fix
@@ -56,6 +63,11 @@ __all__ = [
     "AgentCrewConfig",
     "find_config_file",
     "load_config",
+    "AgentCrewError",
+    "AgentCrewConfigError",
+    "AgentCrewTaskError",
+    "AgentCrewPersistenceError",
+    "AgentCrewCommunicationError",
     # Self Evolution
     "CodeInspector",
     "run_inspection",
