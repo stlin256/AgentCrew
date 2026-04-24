@@ -397,6 +397,24 @@ AgentCrew task stats --json
 See [`docs/CLI.md`](docs/CLI.md) for full command usage and [`docs/ITERATION_PLAN.md`](docs/ITERATION_PLAN.md) for the compatibility and supportability roadmap.
 
 
+## Self-Evolution Loop
+
+AgentCrew includes guarded self-evolution workflows for evolving role definitions, prompts, memory policies, architecture plans, and code proposals without bypassing review gates.
+
+```bash
+AgentCrew evolve status
+AgentCrew evolve snapshot
+AgentCrew evolve score
+AgentCrew evolve recommend
+AgentCrew evolve follow-up --max-proposals 2
+AgentCrew evolve loop --max-followups 2
+```
+
+The loop validates the workspace, scores recent proposal application reports, recommends the next action, and creates missing follow-up proposals. It does not approve or apply mutations automatically. Snapshot fingerprints help compare protected local evolution state before and after upstream synchronization.
+
+See [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md) for the complete workflow.
+
+
 ## Development Checks
 
 ```bash
@@ -408,5 +426,3 @@ CI runs the same checks across Windows, Linux, and macOS for Python 3.10-3.13.
 
 Configuration files and environment overrides are documented in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 Error handling conventions are documented in [`docs/ERROR_HANDLING.md`](docs/ERROR_HANDLING.md).
-
-Self-evolution safety workflows are documented in [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md).
