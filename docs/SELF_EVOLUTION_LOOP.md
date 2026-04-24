@@ -93,3 +93,25 @@ data/evolution/proposals.json
 ```
 
 Each proposal records the target, goal, rationale, risk, policy metadata, and status. Later iterations can promote approved proposals into isolated worktree patches.
+
+
+## Versioned Role and Prompt Assets
+
+Roles and prompts are now modeled as versioned assets before they are allowed to mutate runtime behavior. This creates a safe staging layer for automatic role redesign and prompt evolution.
+
+Seed or inspect baseline assets:
+
+```bash
+AgentCrew evolve assets
+AgentCrew evolve assets --seed
+AgentCrew evolve assets --seed --overwrite --json
+```
+
+Default asset files:
+
+```text
+data/evolution/prompts.json
+data/evolution/roles.json
+```
+
+The prompt registry stores system and role prompt templates with versions, scopes, variables, descriptions, and metadata. The role registry stores role responsibilities, capabilities, constraints, linked prompt ids, and versions. Future evolution cycles can propose changes to these registries before applying them to runtime teams.

@@ -199,6 +199,22 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_assets(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.seed_assets(overwrite=args.overwrite) if args.seed else pipeline.assets_summary()
+    if args.json:
+        _print_json(payload)
+    else:
+        if args.seed:
+            print(f"Transaction: {payload['transaction_id']}")
+            print(f"Seeded prompts: {payload['prompt_count']}")
+            print(f"Seeded roles: {payload['role_count']}")
+        else:
+            print(f"Prompts: {payload['prompts']['prompt_count']} ({payload['prompts']['prompt_path']})")
+            print(f"Roles: {payload['roles']['role_count']} ({payload['roles']['role_path']})")
+    return 0
+
+
 def cmd_evolve_plan(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.plan_system_evolution(
@@ -319,6 +335,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json_flag(evolve_status_parser)
     evolve_status_parser.set_defaults(func=cmd_evolve_status)
 
+
+
+    evolve_assets_parser = evolve_subcommands.add_parser("assets", help="Inspect or seed versioned role and prompt assets.")
+    evolve_assets_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_assets_parser.add_argument("--seed", action="store_true", help="Write baseline role and prompt assets if missing.")
+    evolve_assets_parser.add_argument("--overwrite", action="store_true", help="Overwrite existing role and prompt assets when seeding.")
+    _add_json_flag(evolve_assets_parser)
+    evolve_assets_parser.set_defaults(func=cmd_evolve_assets)
 
     evolve_plan_parser = evolve_subcommands.add_parser("plan", help="Create non-mutating proposals for system self-evolution.")
     evolve_plan_parser.add_argument("goal", help="Evolution goal to plan for.")

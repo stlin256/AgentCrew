@@ -1,7 +1,15 @@
 ﻿"""Tests for self-evolution safety primitives."""
 from __future__ import annotations
 
-from AgentCrew.evolution import EvolutionDomain, EvolutionLedger, EvolutionPipeline, ProposalStore, ValidationGate
+from AgentCrew.evolution import (
+    EvolutionDomain,
+    EvolutionLedger,
+    EvolutionPipeline,
+    PromptRegistry,
+    ProposalStore,
+    RoleRegistry,
+    ValidationGate,
+)
 
 
 class PassingValidator:
@@ -107,3 +115,35 @@ def test_pipeline_plans_system_evolution_domains(tmp_path):
         EvolutionDomain.MEMORY,
     }
     assert store.summarize()["statuses"]["proposed"] == 3
+
+
+def test_prompt_and_role_registries_seed_assets(tmp_path):
+    prompt_registry = PromptRegistry(tmp_path / "prompts.json")
+    role_registry = RoleRegistry(tmp_path / "roles.json")
+
+    prompts = prompt_registry.seed()
+    roles = role_registry.seed()
+
+    assert prompt_registry.summarize()["prompt_count"] == len(prompts)
+    assert role_registry.summarize()["role_count"] == len(roles)
+    assert any(prompt.prompt_id == "system.agentcrew" for prompt in prompts)
+    assert any(role.role_id == "developer" and role.prompt_id == "role.developer" for role in roles)
+
+
+def test_pipeline_seeds_assets_and_records_ledger(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+        role_registry=RoleRegistry(tmp_path / "roles.json"),
+    )
+
+    result = pipeline.seed_assets()
+    assert result["prompt_count"] >= 5
+    assert result["role_count"] >= 5
+    assert ledger.summarize()["latest_status"] == "seeded"
+    assert pipeline.assets_summary()["roles"]["role_count"] == result["role_count"]

@@ -7,6 +7,7 @@ from typing import Any
 from .git_ops import GitWorkspace
 from .ledger import EvolutionLedger
 from .validator import ValidationGate
+from .assets import PromptRegistry, RoleRegistry
 from .domains import (
     EvolutionDomain,
     EvolutionProposal,
@@ -26,12 +27,16 @@ class EvolutionPipeline:
         validator: ValidationGate | None = None,
         git_workspace: GitWorkspace | None = None,
         proposal_store: ProposalStore | None = None,
+        prompt_registry: PromptRegistry | None = None,
+        role_registry: RoleRegistry | None = None,
     ):
         self.workspace = Path(workspace)
         self.ledger = ledger or EvolutionLedger(self.workspace / "data" / "evolution" / "ledger.jsonl")
         self.validator = validator or ValidationGate(self.workspace)
         self.git = git_workspace or GitWorkspace(self.workspace)
         self.proposal_store = proposal_store or ProposalStore(self.workspace / "data" / "evolution" / "proposals.json")
+        self.prompt_registry = prompt_registry or PromptRegistry(self.workspace / "data" / "evolution" / "prompts.json")
+        self.role_registry = role_registry or RoleRegistry(self.workspace / "data" / "evolution" / "roles.json")
 
     def status(self, limit: int = 20) -> dict[str, Any]:
         git_status = self.git.status().to_dict()
@@ -43,6 +48,7 @@ class EvolutionPipeline:
             "proposals": self.proposal_store.summarize(),
             "targets": [target.to_dict() for target in built_in_targets()],
             "policies": {domain.value: policy.to_dict() for domain, policy in default_policies().items()},
+            "assets": self.assets_summary(),
         }
 
     def run_validation_cycle(self, dry_run: bool = True) -> dict[str, Any]:
@@ -83,6 +89,28 @@ class EvolutionPipeline:
             "results": validation["results"],
         }
 
+
+
+    def assets_summary(self) -> dict[str, Any]:
+        """Return current versioned role and prompt assets."""
+        return {
+            "prompts": self.prompt_registry.summarize(),
+            "roles": self.role_registry.summarize(),
+        }
+
+    def seed_assets(self, overwrite: bool = False) -> dict[str, Any]:
+        """Seed baseline prompt and role assets for future evolution."""
+        prompts = self.prompt_registry.seed(overwrite=overwrite)
+        roles = self.role_registry.seed(overwrite=overwrite)
+        transaction_id = self.ledger.new_transaction_id("asset")
+        payload = {
+            "overwrite": overwrite,
+            "prompt_count": len(prompts),
+            "role_count": len(roles),
+            "assets": self.assets_summary(),
+        }
+        self.ledger.append(transaction_id, "assets", "seeded", "Seeded versioned evolution assets", payload)
+        return {"transaction_id": transaction_id, **payload}
 
     def plan_system_evolution(
         self,
