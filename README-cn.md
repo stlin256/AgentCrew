@@ -1,382 +1,213 @@
-<!-- markdownlint-disable MD041 -->
-<div align="center">
+﻿# AgentCrew | 企业级多 Agent 协作框架
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/🤖-AgentCrew-6366f1?style=for-the-badge&logoColor=white&labelColor=1e1e2e">
-  <source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/🤖-AgentCrew-6366f1?style=for-the-badge&logoColor=white&labelColor=f5f5f5">
-  <img alt="AgentCrew" src="https://img.shields.io/badge/🤖-AgentCrew-6366f1?style=for-the-badge">
-</picture>
+AgentCrew 是一个面向企业级任务协作的多 Agent 框架。它围绕任务执行、消息通信、状态跟踪、团队角色和自我迭代闭环构建，目标是在可审计、可验证、可回滚的前提下，让 Agent 团队持续演化。
 
-# 🤖 AgentCrew | 企业级多智能体协作框架
+## 核心特性
 
-⚡ **智能任务分解** · 🔄 **并行执行** · 📊 **实时状态追踪** · 💬 **消息通信**
+| 能力 | 说明 |
+| --- | --- |
+| 多 Agent 团队 | 支持项目经理、架构师、开发、测试、文档等角色协作。 |
+| 任务编排 | 支持任务创建、分配、执行、状态查询和统计。 |
+| 消息通信 | 提供 Agent 间消息投递、收件箱和未读消息管理。 |
+| 运行时上下文 | 可将演化后的角色、提示词和记忆策略注入任务执行。 |
+| 记忆管理 | 支持短期、长期和上下文记忆，并可通过策略控制保留和总结。 |
+| 自我演化闭环 | 支持角色、提示词、记忆策略、架构和代码提案的安全演化流程。 |
+| 上游同步保护 | 可生成受保护演化状态快照，辅助从上游 Git 更新代码时保护本地成果。 |
 
-[![GitHub stars](https://img.shields.io/github/stars/none-ai/AgentCrew?style=for-the-badge&color=fbbf24&labelColor=292524)](https://github.com/none-ai/AgentCrew/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/none-ai/AgentCrew?style=for-the-badge&color=60a5fa&labelColor=292524)
-[![GitHub watchers](https://img.shields.io/github/watchers/none-ai/AgentCrew?style=for-the-badge&color=a78bfa&labelColor=292524)
-[![GitHub issues](https://img.shields.io/github/issues/none-ai/AgentCrew?style=for-the-badge&color=f87171&labelColor=292524)
-[![GitHub license](https://img.shields.io/github/license/none-ai/AgentCrew?style=for-the-badge&color=22c55e&labelColor=292524)
-[![Python version](https://img.shields.io/badge/python-3.10+-blue?style=for-the-badge)
-[![PyPI version](https://img.shields.io/pypi/v/AgentCrew?style=for-the-badge&color=3b82f6)
-[![PyPI downloads](https://img.shields.io/pypi/dm/AgentCrew?style=for-the-badge&color=8b5cf6)
-[![Last commit](https://img.shields.io/github/last-commit/none-ai/AgentCrew/main?style=for-the-badge&color=34d399)
-[![Contributors](https://img.shields.io/github/contributors/none-ai/AgentCrew?style=for-the-badge&color=ec4899)
-[![Commit activity](https://img.shields.io/github/commit-activity/m/none-ai/AgentCrew?style=for-the-badge&color=10b981)
-[![Code Quality](https://img.shields.io/badge/code_quality-A+-green?style=for-the-badge)
-[![Security](https://img.shields.io/badge/security-passing-green?style=for-the-badge)
+## 适用场景
 
----
+- 企业内部研发协作自动化。
+- 多角色 Agent 任务拆解与执行。
+- 自动化代码审查、测试、文档和交付辅助。
+- 需要审计记录、验证门禁和回滚策略的 Agent 系统。
+- 需要在持续迭代中保留本地演化成果，同时同步上游代码的 Agent 框架。
 
-[📖 文档](https://github.com/none-ai/AgentCrew#-quick-start) ·
-[🏗️ 架构](https://github.com/none-ai/AgentCrew#-architecture) ·
-[👥 团队角色](https://github.com/none-ai/AgentCrew#-team-roles) ·
-[🚀 贡献](https://github.com/none-ai/AgentCrew#-contributing) ·
-[💬 讨论](https://github.com/none-ai/AgentCrew/discussions)
-
-</div>
-
----
-
-## ✨ 核心特性
-
-| 特性 | 描述 |
-|------|------|
-| 🤖 **多智能体协作** | 支持专业角色：项目经理、架构师、开发工程师、测试工程师、技术文档工程师 |
-| 📋 **任务管理** | 智能任务分解、实时进度追踪、自动结果聚合 |
-| 🔄 **并行执行** | 多智能体并行处理，最大化并发效率 |
-| 📊 **状态追踪** | 深度集成看板系统，实时任务状态监控 |
-| 💬 **消息通信** | 智能体间消息传递、事件通知、发布/订阅模式 |
-| 🎯 **工作流编排** | 灵活的工作流定义，支持条件分支和循环 |
-| 🔀 **任务依赖图** | DAG任务依赖管理、拓扑排序、循环检测 |
-| 🔗 **连接池** | HTTP/数据库/WebSocket连接池、自动维护、健康检查 |
-| 💿 **状态持久化** | JSON/SQLite/内存后端、自动保存、状态恢复 |
-| 🛡️ **错误处理** | 智能体级和系统级错误恢复机制 |
-| 📈 **可扩展性** | 插件化架构，轻松添加新的智能体类型 |
-
----
-
-## 🎯 应用场景
-
-```mermaid
-graph LR
-    subgraph UseCases["📌 应用场景"]
-        UC1[💻 代码开发] --> PR[📝 生成 PR]
-        UC2[🧪 自动化测试] --> TR[📊 测试报告]
-        UC3[📚 文档生成] --> DOC[📄 技术文档]
-        UC4[🔍 代码审查] --> REV[💡 审查意见]
-        UC5[🚀 部署自动化] --> DEPLOY[☁️ 部署]
-    end
-```
-
-### 🏢 企业级应用
-
-- **软件开发团队**：自动化代码生成、审查、测试
-- **DevOps 团队**：CI/CD 流程自动化
-- **技术文档团队**：自动化 API 文档生成
-- **QA 团队**：自动化测试用例生成与执行
-
----
-
-## 📦 安装
+## 安装
 
 ```bash
-# Install via pip
+# 通过 pip 安装
 pip install AgentCrew
 
-# Or install from source
+# 或从源码安装
 git clone https://github.com/none-ai/AgentCrew.git
 cd AgentCrew
 pip install -e .
 ```
 
----
-
-## 🚀 快速开始
+## 快速开始
 
 ```python
-from AgentCrew import load_teams, get_executor, get_communication, MessageType
+from AgentCrew.agents import load_teams
+from AgentCrew.executor import get_executor
+from AgentCrew.communication import get_communication, MessageType
 
-# 1. 加载智能体团队
-teams = load_teams()
-team = teams.get("AgentCrew_dev")
+# 1. 加载团队
+teams = load_teams("data/agent_teams.json")
+team = teams["default"]
 
 # 2. 创建任务
 executor = get_executor()
 task = executor.create_task(
-    title="开发用户认证模块",
-    description="实现登录、注册和权限验证功能",
-    task_type="development"
+    title="实现用户登录",
+    description="实现用户登录接口和基础验证",
+    task_type="development",
 )
 
 # 3. 分配任务
-executor.assign_task(task.id, "Developer-A")
+executor.assign_task(task.id, "developer")
 
 # 4. 执行任务
 result = executor.execute_task(task.id)
 
 # 5. 发送通知
-comm = get_communication()
-comm.send_message(
-    sender="System",
-    receiver="PM-001",
-    content=f"任务 {task.title} 已完成",
-    msg_type=MessageType.NOTIFICATION
+communication = get_communication()
+communication.send_message(
+    sender="pm",
+    receiver="developer",
+    content="请补充测试说明",
+    msg_type=MessageType.TASK,
 )
 ```
 
-### 🔧 高级用法：自定义智能体
+## 自定义 Agent 示例
 
 ```python
-from AgentCrew import Agent, AgentTeam
+from AgentCrew.agents import Agent, AgentTeam
 
-# 创建自定义智能体
 class CustomAgent(Agent):
     def __init__(self, name: str, role: str):
-        super().__init__(name, role)
-    
+        super().__init__(name=name, role=role)
+
     def process(self, task):
-        # 自定义处理逻辑
-        return {"status": "completed", "result": "..."}
+        return {"status": "done", "message": f"Processed {task.title}"}
 
-# 创建自定义团队
-custom_team = AgentTeam(
-    name="MyTeam",
-    agents=[
-        CustomAgent("Dev-A", "developer"),
-        CustomAgent("QA-A", "qa")
-    ]
-)
+team = AgentTeam("custom-team", "自定义团队")
+team.add_agent(CustomAgent("Developer-A", "developer"))
 
-# 使用自定义团队
-executor = get_executor()
-result = executor.execute_team_task(custom_team, task)
+status = team.get_status()
+print(status)
 ```
 
----
+## 架构概览
 
-## 🏗️ 系统架构
+AgentCrew 的核心由以下模块组成：
 
-```mermaid
-graph TB
-    subgraph Client["📱 客户端层"]
-        API[🔌 REST API]
-        CLI[⌨️ CLI 工具]
-        SDK[📦 Python SDK]
-    end
-    
-    subgraph Core["⚙️ 核心引擎"]
-        TM[📋 任务管理器]
-        TE[🔄 任务执行器]
-        TS[⚡ 任务调度器]
-        MB[💬 消息总线]
-        ST[📊 状态追踪器]
-        DG[🔀 依赖图引擎]
-        CP[🔗 连接池管理]
-        PS[💿 状态持久化]
-    end
-    
-    subgraph Agents["🤖 智能体层"]
-        PM[🧑‍💼 项目经理]
-        ARCH[🏗️ 架构师]
-        DEV[💻 开发工程师]
-        QA[🧪 测试工程师]
-        TW[📝 技术文档工程师]
-    end
-    
-    subgraph Storage["💾 存储层"]
-        DB[(🗄️ 数据库)]
-        KC[(📝 看板)]
-        CM[(💬 消息队列)]
-    end
-    
-    API --> TM
-    CLI --> TM
-    SDK --> TM
-    TM --> TE
-    TE --> TS
-    TS --> PM
-    TS --> ARCH
-    TS --> DEV
-    TS --> QA
-    TS --> TW
-    PM --> MB
-    ARCH --> MB
-    DEV --> MB
-    QA --> MB
-    TW --> MB
-    MB --> ST
-    ST --> DB
-    ST --> KC
-    MB --> CM
-```
-
-### 🔄 系统工作流
-
-```mermaid
-sequenceDiagram
-    participant 用户
-    participant 任务管理器
-    participant 调度器
-    participant 智能体
-    participant 状态追踪
-    participant 看板
-    
-    用户->>任务管理器: 创建任务
-    任务管理器->>调度器: 分解并调度
-    调度器->>智能体: 并行分配任务
-    智能体->>状态追踪: 更新状态
-    状态追踪->>看板: 同步看板
-    看板-->>用户: 实时进度
-    智能体->>任务管理器: 返回结果
-    任务管理器->>用户: 聚合输出
-```
-
-### 🔧 智能体内部架构
-
-```mermaid
-flowchart TB
-    subgraph Agent["🤖 智能体"]
-        INPUT[📥 任务输入]
-        PARSE[📝 任务解析]
-        PLAN[📋 任务规划]
-        EXEC[⚡ 执行]
-        OUTPUT[📤 结果输出]
-        
-        INPUT --> PARSE
-        PARSE --> PLAN
-        PLAN --> EXEC
-        EXEC --> OUTPUT
-    end
-    
-    subgraph Tools["🛠️ 工具层"]
-        LLM[🧠 LLM 推理]
-        SEARCH[🔍 信息检索]
-        CODE[💻 代码执行]
-        API[🌐 API 调用]
-    end
-    
-    EXEC --> LLM
-    EXEC --> SEARCH
-    EXEC --> CODE
-    EXEC --> API
-```
-
-```
+```text
 AgentCrew/
-├── agents/              # 智能体定义和团队管理
-│   └── __init__.py      # Agent, AgentTeam 类
-├── tasks/              # 任务定义
-├── config/             # 配置文件
-├── executor.py         # 任务执行引擎
-├── scheduler.py        # 任务调度器
-├── communication.py    # 消息通信模块
-└── data/              # 数据存储
+├── agents/              # Agent 和团队定义
+├── communication/       # 消息总线与收件箱
+├── executor.py          # 任务创建、分配、执行与统计
+├── memory/              # 记忆管理与策略应用
+├── evolution/           # 自我演化域模型、流水线、评分、推荐、报告
+├── config.py            # 运行时配置加载
+└── cli.py               # 命令行入口
 ```
 
-### 核心模块
+### 系统工作流
 
-| 模块 | 功能 |
-|------|------|
-| `agents/` | 智能体角色定义、团队管理 |
-| `executor.py` | 任务分解、执行、结果聚合 |
-| `scheduler.py` | 任务调度、负载均衡、并行执行 |
-| `communication.py` | 消息总线、发布/订阅、智能体通信 |
-| `state_tracker.py` | 实时状态追踪、看板同步 |
-
----
-
-## 📊 性能对比
-
-| 指标 | 串行执行 | AgentCrew 并行 | 提升 |
-|------|----------|----------------|------|
-| 任务响应时间 | 100% | 20-40% | **60-80%** |
-| 吞吐量 | 1x | 3-5x | **300-500%** |
-| 资源利用率 | 30% | 85%+ | **180%+** |
-
----
-
-## 🔌 API 参考
-
-### 核心类
-
-```python
-# 任务执行器
-class TaskExecutor:
-    def create_task(title, description, task_type) -> Task
-    def assign_task(task_id, agent_id)
-    def execute_task(task_id) -> Result
-    def get_task_status(task_id) -> TaskStatus
-
-# 消息通信
-class MessageBus:
-    def send_message(sender, receiver, content, msg_type)
-    def subscribe(channel, callback)
-    def publish(channel, message)
-
-# 状态追踪
-class StateTracker:
-    def update_status(task_id, status)
-    def get_progress(task_id) -> Progress
-    def sync_kanban(board_id)
+```mermaid
+flowchart TD
+    A[创建任务] --> B[分配给 Agent]
+    B --> C[构建运行时上下文]
+    C --> D[执行任务]
+    D --> E[记录状态与结果]
+    E --> F[消息通知与后续动作]
 ```
 
----
+### 自我演化工作流
 
-## 👥 团队角色
+```mermaid
+flowchart TD
+    A[应用报告] --> B[评分]
+    B --> C[推荐下一步]
+    C --> D[生成 follow-up 提案]
+    D --> E[人工或策略审批]
+    E --> F[应用变更]
+    F --> G[验证门禁]
+    G --> H{通过?}
+    H -->|是| I[记录成功报告]
+    H -->|否| J[回滚并记录失败报告]
+    I --> A
+    J --> A
+```
+
+## CLI 快速检查
+
+```bash
+AgentCrew version
+AgentCrew teams
+AgentCrew task create "示例任务" --assignee Developer-A
+AgentCrew task stats --json
+```
+
+完整命令说明见 [`docs/CLI.md`](docs/CLI.md)，兼容性与支持性路线图见 [`docs/ITERATION_PLAN.md`](docs/ITERATION_PLAN.md)。
+
+## 自我演化闭环
+
+AgentCrew 提供受保护的自我演化流程，可在不绕过审查门禁的前提下演化角色定义、系统/角色提示词、记忆策略、架构计划和代码提案。
+
+```bash
+AgentCrew evolve status
+AgentCrew evolve snapshot
+AgentCrew evolve score
+AgentCrew evolve recommend
+AgentCrew evolve follow-up --max-proposals 2
+AgentCrew evolve loop --max-followups 2
+```
+
+`evolve loop` 会执行一次安全的自治循环：验证工作区、评分最近的提案应用报告、推荐下一步动作，并生成缺失的 follow-up 提案。它不会自动批准或应用变更。
+
+`evolve snapshot` 会对受保护的本地演化状态生成指纹，便于从上游 Git 更新代码前后比对，确认本地自演化成果没有被意外破坏。
+
+完整流程见 [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md)。
+
+## 开发检查
+
+```bash
+python -m compileall -q AgentCrew
+python -m pytest
+```
+
+CI 会在 Windows、Linux、macOS 上针对 Python 3.10-3.13 运行同类检查。
+
+## 配置与错误处理
+
+- 配置文件和环境变量覆盖说明见 [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md)。
+- 错误处理约定见 [`docs/ERROR_HANDLING.md`](docs/ERROR_HANDLING.md)。
+- 自我演化闭环说明见 [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md)。
+
+## 团队角色
 
 | 角色 | 代码 | 职责 |
-|------|------|------|
-| 🧑‍💼 项目经理 | pm | 任务分解、进度追踪、结果聚合 |
-| 🏗️ 架构师 | architect | 系统设计、技术选型、代码审查 |
-| 💻 开发工程师 | developer | 代码实现、功能开发 |
-| 🧪 测试工程师 | qa | 测试用例创建、缺陷发现 |
-| 📝 技术文档工程师 | techwriter | 文档编写 |
+| --- | --- | --- |
+| 项目经理 | `pm` | 任务拆解、进度跟踪、结果汇总。 |
+| 架构师 | `architect` | 系统设计、技术选型、架构审查。 |
+| 开发工程师 | `developer` | 代码实现、功能开发、问题修复。 |
+| 测试工程师 | `qa` | 测试用例、验证门禁、回归检查。 |
+| 技术文档工程师 | `techwriter` | 文档编写、说明整理、变更记录。 |
 
-## 🤝 贡献指南
+## 贡献指南
 
-欢迎提交 Pull Request！请先阅读 [贡献指南](CONTRIBUTING.md)。
+欢迎提交 Pull Request。建议流程：
 
-1. Fork 本项目
-2. 创建功能分支 (`git checkout -b feature/amazing-feature`)
-3. 提交更改 (`git commit -m 'Add amazing feature'`)
-4. 推送分支 (`git push origin feature/amazing-feature`)
-5. 打开 Pull Request
+1. Fork 本项目。
+2. 创建功能分支：`git checkout -b feature/amazing-feature`。
+3. 提交更改：`git commit -m "Add amazing feature"`。
+4. 推送分支：`git push origin feature/amazing-feature`。
+5. 打开 Pull Request。
 
-## 📄 开源协议
+更多说明见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
-本项目基于 MIT 协议开源 - 详见 [LICENSE](LICENSE) 文件。
+## 开源协议
 
----
+本项目基于 MIT 协议开源，详见 [`LICENSE`](LICENSE)。
 
-<div align="center">
+## 支持项目
 
-**创建时间**: 2026-03-09 · **最后更新**: 2026-03-09
+如果你喜欢 AgentCrew，欢迎 Star、Fork、提交 Issue 或参与 Discussions。
 
-[![Stargazers over time](https://starchart.cc/none-ai/AgentCrew.svg)](https://github.com/none-ai/AgentCrew/stargazers)
-
----
-
-### 🏢 谁在使用 AgentCrew？
-
-我们欢迎更多开发者和组织 [分享你们的使用案例](https://github.com/none-ai/AgentCrew/discussions)！
-
-<a href="https://github.com/stlin256" target="_blank">
-  <img src="https://avatars.githubusercontent.com/u/45954254?s=64" alt="stlin256" width="48" height="48" style="border-radius: 50%;">
-</a>
-
----
-
-### 💖 赞助支持
-
-如果你喜欢这个项目，请考虑赞助我们的开发工作！
-
-[![Sponsor](https://img.shields.io/badge/sponsor-❤️-pink?style=for-the-badge)](https://github.com/sponsors/none-ai)
-[![Buy Me A Coffee](https://img.shields.io/badge/Buy_Me_A_Coffee-☕-orange?style=for-the-badge)](https://buymeacoffee.com/stlin256sclaw)
-
----
-
-⭐ Star us · 🍴 Fork us · 🐛 Report Issues · 💬 Discussions
+- GitHub: https://github.com/none-ai/AgentCrew
+- Sponsor: https://github.com/sponsors/none-ai
+- Buy Me A Coffee: https://buymeacoffee.com/stlin256sclaw
 
 Made with ❤️ by [stlin256](https://github.com/stlin256)
-
-</div>
