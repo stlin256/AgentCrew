@@ -9,6 +9,7 @@
 - [Configuration](#configuration)
 - [Configuration Guide](CONFIGURATION.md)
 - [Error Handling](ERROR_HANDLING.md)
+- [Self-Evolution Loop](SELF_EVOLUTION_LOOP.md)
 - [Examples](#examples)
 - [CLI](CLI.md)
 - [Iteration Plan](ITERATION_PLAN.md)

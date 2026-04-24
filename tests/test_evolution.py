@@ -1,0 +1,83 @@
+﻿"""Tests for self-evolution safety primitives."""
+from __future__ import annotations
+
+from AgentCrew.evolution import EvolutionLedger, EvolutionPipeline, ValidationGate
+
+
+class PassingValidator:
+    def run_summary(self):
+        return {"passed": True, "results": [{"name": "fake", "passed": True}]}
+
+
+class CleanGit:
+    def status(self):
+        class Status:
+            branch = "main"
+            head = "abc1234"
+            clean = True
+            porcelain = ""
+            remotes = ["origin"]
+
+            def to_dict(self):
+                return {
+                    "branch": self.branch,
+                    "head": self.head,
+                    "clean": self.clean,
+                    "porcelain": self.porcelain,
+                    "remotes": self.remotes,
+                }
+
+        return Status()
+
+    def require_clean(self):
+        return self.status()
+
+    def create_branch_name(self, transaction_id, prefix="agent/evolve"):
+        return f"{prefix}/{transaction_id}"
+
+    def fetch_command(self, remote="origin"):
+        return ["git", "fetch", remote]
+
+
+def test_ledger_appends_and_summarizes(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    transaction_id = ledger.new_transaction_id()
+    ledger.append(transaction_id, "start", "running", "started")
+    ledger.append(transaction_id, "finish", "passed", "done")
+
+    summary = ledger.summarize()
+    assert summary["event_count"] == 2
+    assert summary["latest_transaction_id"] == transaction_id
+    assert summary["latest_status"] == "passed"
+
+
+def test_pipeline_validation_cycle_records_events(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+    )
+
+    result = pipeline.run_validation_cycle()
+    assert result["passed"] is True
+    assert result["dry_run"] is True
+    assert ledger.summarize()["event_count"] == 4
+
+
+def test_pipeline_upstream_plan_is_non_mutating(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    pipeline = EvolutionPipeline(workspace=tmp_path, ledger=ledger, validator=PassingValidator(), git_workspace=CleanGit())
+
+    plan = pipeline.upstream_plan(remote="upstream")
+    assert plan["remote"] == "upstream"
+    assert plan["suggested_branch"].startswith("agent/upstream-sync/")
+    assert plan["fetch_command"] == ["git", "fetch", "upstream"]
+
+
+def test_validation_gate_summary_uses_custom_checks(tmp_path):
+    gate = ValidationGate(tmp_path)
+    summary = gate.run_summary(checks=[("python", ["python", "-c", "print('ok')"])])
+    assert summary["passed"] is True
+    assert summary["results"][0]["name"] == "python"

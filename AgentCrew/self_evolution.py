@@ -27,19 +27,24 @@ except ImportError:
     from self_inspector import CodeInspector, run_inspection
     from self_iteration import AutoFixer, run_auto_fix, suggest_improvements
 
-WORKSPACE = "/home/stlin-claw/.openclaw/workspace-taizi"
-LOG_DIR = f"{WORKSPACE}/logs"
-EVOLUTION_DB = f"{WORKSPACE}/data/evolution.db"
+WORKSPACE = os.getenv("AGENTCREW_WORKSPACE", str(Path.cwd()))
+LOG_DIR = os.getenv("AGENTCREW_LOG_DIR", str(Path(WORKSPACE) / "data" / "logs"))
+EVOLUTION_DB = os.getenv("AGENTCREW_EVOLUTION_DB", str(Path(WORKSPACE) / "data" / "evolution.db"))
 
-# 配置日志
-os.makedirs(LOG_DIR, exist_ok=True)
+def _build_log_handlers():
+    handlers = [logging.StreamHandler()]
+    try:
+        Path(LOG_DIR).mkdir(parents=True, exist_ok=True)
+        handlers.insert(0, logging.FileHandler(str(Path(LOG_DIR) / "self_evolution.log")))
+    except OSError:
+        pass
+    return handlers
+
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(f'{LOG_DIR}/self_evolution.log'),
-        logging.StreamHandler()
-    ]
+    handlers=_build_log_handlers(),
 )
 logger = logging.getLogger(__name__)
 

@@ -408,3 +408,5 @@ CI runs the same checks across Windows, Linux, and macOS for Python 3.10-3.13.
 
 Configuration files and environment overrides are documented in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
 Error handling conventions are documented in [`docs/ERROR_HANDLING.md`](docs/ERROR_HANDLING.md).
+
+Self-evolution safety workflows are documented in [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md).

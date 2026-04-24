@@ -7,7 +7,10 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Mapping
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - exercised when optional dependency is absent.
+    yaml = None
 
 from .errors import AgentCrewConfigError
 
@@ -79,6 +82,8 @@ def _read_config_file(path: Path) -> dict[str, Any]:
     if suffix == ".json":
         data = json.loads(text) if text.strip() else {}
     elif suffix in {".yaml", ".yml"}:
+        if yaml is None:
+            raise AgentCrewConfigError("PyYAML is required to load YAML config files.")
         data = yaml.safe_load(text) or {}
     else:
         raise AgentCrewConfigError(f"Unsupported AgentCrew config file type: {path.suffix}")

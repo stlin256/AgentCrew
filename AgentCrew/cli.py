@@ -9,6 +9,7 @@ from . import __version__
 from .agents import load_teams
 from .communication import MessageType, get_communication
 from .executor import TaskStatus, get_executor
+from .evolution import EvolutionPipeline
 
 
 def _print_json(data: Any) -> None:
@@ -180,6 +181,51 @@ def cmd_message_inbox(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_status(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.status(limit=args.limit)
+    if args.json:
+        _print_json(payload)
+    else:
+        git = payload["git"]
+        ledger = payload["ledger"]
+        print(f"Workspace: {payload['workspace']}")
+        print(f"Branch: {git['branch']} @ {git['head']}")
+        print(f"Clean: {git['clean']}")
+        print(f"Ledger: {ledger['ledger_path']}")
+        print(f"Recent events: {ledger['event_count']}")
+        if ledger.get("latest_transaction_id"):
+            print(f"Latest: {ledger['latest_transaction_id']} ({ledger['latest_status']})")
+    return 0
+
+
+def cmd_evolve_run(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.run_validation_cycle(dry_run=not args.apply)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Passed: {payload.get('passed', False)}")
+        if payload.get("error"):
+            print(f"Error: {payload['error']}")
+    return 0 if payload.get("passed") else 1
+
+
+def cmd_upstream_plan(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.upstream_plan(remote=args.remote)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Remote: {payload['remote']}")
+        print(f"Current: {payload['current_branch']} @ {payload['current_head']}")
+        print(f"Suggested branch: {payload['suggested_branch']}")
+        print("Fetch command: " + " ".join(payload["fetch_command"]))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="AgentCrew",
@@ -243,6 +289,31 @@ def build_parser() -> argparse.ArgumentParser:
     inbox_parser.add_argument("--unread", action="store_true", help="Only show unread messages.")
     _add_json_flag(inbox_parser)
     inbox_parser.set_defaults(func=cmd_message_inbox)
+
+
+    evolve_parser = subcommands.add_parser("evolve", help="Run self-evolution safety workflows.")
+    evolve_subcommands = evolve_parser.add_subparsers(dest="evolve_command", required=True)
+
+    evolve_status_parser = evolve_subcommands.add_parser("status", help="Show evolution ledger and git status.")
+    evolve_status_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_status_parser.add_argument("--limit", type=int, default=20, help="Number of recent ledger events to show.")
+    _add_json_flag(evolve_status_parser)
+    evolve_status_parser.set_defaults(func=cmd_evolve_status)
+
+    evolve_run_parser = evolve_subcommands.add_parser("run", help="Run a validation-only evolution cycle.")
+    evolve_run_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_run_parser.add_argument("--apply", action="store_true", help="Reserved for future mutation mode; currently blocked safely.")
+    _add_json_flag(evolve_run_parser)
+    evolve_run_parser.set_defaults(func=cmd_evolve_run)
+
+    upstream_parser = subcommands.add_parser("upstream", help="Plan safe upstream synchronization.")
+    upstream_subcommands = upstream_parser.add_subparsers(dest="upstream_command", required=True)
+
+    upstream_plan_parser = upstream_subcommands.add_parser("plan", help="Create a non-mutating upstream sync plan.")
+    upstream_plan_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    upstream_plan_parser.add_argument("--remote", default="origin", help="Upstream remote name.")
+    _add_json_flag(upstream_plan_parser)
+    upstream_plan_parser.set_defaults(func=cmd_upstream_plan)
 
     return parser
 

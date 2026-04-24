@@ -1,0 +1,67 @@
+﻿# Self-Evolution Loop
+
+AgentCrew now includes a minimal, safety-first self-evolution loop. The first implementation is intentionally non-mutating: it records transactions, checks Git cleanliness, runs validation gates, and prepares upstream sync plans without changing source files.
+
+## Goals
+
+- Make every evolution attempt auditable through an append-only ledger.
+- Keep automatic changes out of the main workspace until validation passes.
+- Provide deterministic validation gates before accepting future patches.
+- Prepare upstream sync work without overwriting local self-evolution results.
+
+## Components
+
+| Module | Purpose |
+| --- | --- |
+| `AgentCrew.evolution.ledger` | JSONL transaction ledger for evolution events. |
+| `AgentCrew.evolution.validator` | Compile, test, import, and CLI validation gates. |
+| `AgentCrew.evolution.git_ops` | Git status and safe command planning helpers. |
+| `AgentCrew.evolution.pipeline` | Orchestrates status, validation cycles, and upstream plans. |
+
+## CLI
+
+Show the current Git and ledger status:
+
+```bash
+AgentCrew evolve status
+AgentCrew evolve status --json
+```
+
+Run a validation-only evolution cycle:
+
+```bash
+AgentCrew evolve run
+AgentCrew evolve run --json
+```
+
+Prepare a non-mutating upstream sync plan:
+
+```bash
+AgentCrew upstream plan --remote origin
+AgentCrew upstream plan --remote upstream --json
+```
+
+## Ledger
+
+The default ledger path is:
+
+```text
+data/evolution/ledger.jsonl
+```
+
+Each line is a JSON event containing a transaction id, phase, status, message, metadata, and timestamp.
+
+## Safety Rules
+
+- `evolve run` requires a clean workspace, ignoring only `.claude/` as a local tool directory.
+- Default validation runs `compileall`, `pytest`, package import, and CLI smoke checks.
+- `--apply` is reserved but currently blocked. Mutation mode will only be enabled after worktree isolation and rollback support are implemented.
+- `upstream plan` does not fetch or merge; it only records the suggested commands and branch name.
+
+## Next Iterations
+
+1. Add worktree creation and cleanup helpers.
+2. Add mutation policies for low-risk edits.
+3. Add patch generation and rollback records.
+4. Add three-way upstream integration branches.
+5. Promote successful validation cycles into reviewed commits or pull requests.

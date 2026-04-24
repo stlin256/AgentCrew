@@ -1,0 +1,86 @@
+﻿"""Self-evolution pipeline orchestration."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from .git_ops import GitWorkspace
+from .ledger import EvolutionLedger
+from .validator import ValidationGate
+
+
+class EvolutionPipeline:
+    """Coordinate inspect-plan-validate phases with an auditable ledger."""
+
+    def __init__(
+        self,
+        workspace: str | Path = ".",
+        ledger: EvolutionLedger | None = None,
+        validator: ValidationGate | None = None,
+        git_workspace: GitWorkspace | None = None,
+    ):
+        self.workspace = Path(workspace)
+        self.ledger = ledger or EvolutionLedger(self.workspace / "data" / "evolution" / "ledger.jsonl")
+        self.validator = validator or ValidationGate(self.workspace)
+        self.git = git_workspace or GitWorkspace(self.workspace)
+
+    def status(self, limit: int = 20) -> dict[str, Any]:
+        git_status = self.git.status().to_dict()
+        ledger_summary = self.ledger.summarize(limit=limit)
+        return {
+            "workspace": str(self.workspace),
+            "git": git_status,
+            "ledger": ledger_summary,
+        }
+
+    def run_validation_cycle(self, dry_run: bool = True) -> dict[str, Any]:
+        transaction_id = self.ledger.new_transaction_id()
+        self.ledger.append(transaction_id, "start", "running", "Evolution validation cycle started", {"dry_run": dry_run})
+
+        try:
+            git_status = self.git.require_clean()
+            self.ledger.append(transaction_id, "git", "passed", "Workspace is clean", git_status.to_dict())
+        except Exception as exc:
+            self.ledger.append(transaction_id, "git", "failed", str(exc))
+            return {"transaction_id": transaction_id, "passed": False, "error": str(exc)}
+
+        validation = self.validator.run_summary()
+        self.ledger.append(
+            transaction_id,
+            "validate",
+            "passed" if validation["passed"] else "failed",
+            "Validation gate completed",
+            validation,
+        )
+
+        if dry_run:
+            self.ledger.append(transaction_id, "finish", "passed", "Dry-run cycle completed without code changes")
+            return {"transaction_id": transaction_id, "dry_run": True, **validation}
+
+        self.ledger.append(
+            transaction_id,
+            "finish",
+            "blocked",
+            "Mutation mode is not implemented yet; no changes were applied",
+        )
+        return {
+            "transaction_id": transaction_id,
+            "dry_run": False,
+            "passed": False,
+            "error": "Mutation mode is not implemented yet.",
+            "results": validation["results"],
+        }
+
+    def upstream_plan(self, remote: str = "origin") -> dict[str, Any]:
+        transaction_id = self.ledger.new_transaction_id("sync")
+        status = self.git.status()
+        branch = self.git.create_branch_name(transaction_id, prefix="agent/upstream-sync")
+        metadata = {
+            "remote": remote,
+            "current_branch": status.branch,
+            "current_head": status.head,
+            "suggested_branch": branch,
+            "fetch_command": self.git.fetch_command(remote),
+        }
+        self.ledger.append(transaction_id, "upstream-plan", "planned", "Prepared upstream sync plan", metadata)
+        return {"transaction_id": transaction_id, **metadata}

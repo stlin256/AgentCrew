@@ -57,7 +57,12 @@ class CallLogger:
             return
         self._initialized = True
         self.db_path = Path(db_path).expanduser() if db_path else get_default_call_log_db()
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        except FileExistsError:
+            fallback = Path.cwd() / "data" / "call_logs" / "calls.db"
+            fallback.parent.mkdir(parents=True, exist_ok=True)
+            self.db_path = fallback
         self._callbacks: List[Callable] = []
         self._init_db()
 
