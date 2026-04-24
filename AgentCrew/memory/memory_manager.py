@@ -23,6 +23,11 @@ from .long_term import LongTermMemory
 from .short_term import ShortTermMemory
 from .context import ContextManager
 
+try:
+    from ..evolution.assets import MemoryPolicyRegistry
+except Exception:  # pragma: no cover
+    MemoryPolicyRegistry = None
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,11 +37,16 @@ class MemoryManager:
     def __init__(
         self,
         data_dir: str = "./data",
-        vector_backend: str = "chroma"
+        vector_backend: str = "chroma",
+        memory_policy_id: str = "memory.default",
+        memory_policy_registry=None
     ):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self._call_logger = get_logger()
+        self.memory_policy_id = memory_policy_id
+        self.memory_policy_registry = memory_policy_registry or self._create_memory_policy_registry()
+        self.memory_policy = self._load_memory_policy(memory_policy_id)
         
         # 初始化各组件
         vector_store = VectorStore(
@@ -59,6 +69,35 @@ class MemoryManager:
         # 加载会话状态
         self._load_session()
     
+
+    def _create_memory_policy_registry(self):
+        if MemoryPolicyRegistry is None:
+            return None
+        return MemoryPolicyRegistry(self.data_dir / "evolution" / "memory_policies.json")
+
+    def _load_memory_policy(self, policy_id: str):
+        if self.memory_policy_registry is None:
+            return None
+        try:
+            return self.memory_policy_registry.get(policy_id)
+        except Exception:
+            return None
+
+    def get_memory_policy(self) -> Dict[str, Any]:
+        """Return active memory policy metadata."""
+        if self.memory_policy is None:
+            return {"policy_id": self.memory_policy_id, "active": False}
+        payload = self.memory_policy.to_dict()
+        payload["active"] = True
+        return payload
+
+    def _maybe_consolidate_session(self):
+        if self.memory_policy is None:
+            return
+        threshold = getattr(self.memory_policy, "summarize_after_messages", 0)
+        if threshold and len(self.short_term.messages) >= threshold:
+            self.context.consolidate_session()
+
     def _get_session_file(self) -> Path:
         """获取会话状态文件"""
         return self.data_dir / "memory" / "session.json"
@@ -106,7 +145,13 @@ class MemoryManager:
             params={"role": role, "content_length": len(content)}
         )
         
-        self.short_term.add_message(role, content, metadata)
+        message_metadata = metadata or {}
+        if self.memory_policy is not None:
+            message_metadata = dict(message_metadata)
+            message_metadata["memory_policy_id"] = self.memory_policy.policy_id
+            message_metadata["memory_policy_version"] = self.memory_policy.version
+        self.short_term.add_message(role, content, message_metadata)
+        self._maybe_consolidate_session()
         
         # 自动保存会话状态
         self._save_session()
@@ -148,11 +193,26 @@ class MemoryManager:
             params={"memory_type": memory_type, "importance": importance, "content_length": len(content)}
         )
         
+        if self.memory_policy is not None and importance < self.memory_policy.importance_threshold:
+            self._call_logger.log_call_end(
+                call_id,
+                result={"memory_id": None, "skipped": "below_importance_threshold"},
+                status=CallStatus.SUCCESS,
+                duration_ms=(time.time() - start_time) * 1000
+            )
+            return None
+
+        memory_metadata = metadata or {}
+        if self.memory_policy is not None:
+            memory_metadata = dict(memory_metadata)
+            memory_metadata["memory_policy_id"] = self.memory_policy.policy_id
+            memory_metadata["memory_policy_version"] = self.memory_policy.version
+
         memory_id = self.long_term.add(
             content=content,
             memory_type=memory_type,
             importance=importance,
-            metadata=metadata
+            metadata=memory_metadata
         )
         
         duration_ms = (time.time() - start_time) * 1000
@@ -323,10 +383,11 @@ _memory_manager: Optional[MemoryManager] = None
 
 def get_memory_manager(
     data_dir: str = "./data",
-    vector_backend: str = "chroma"
+    vector_backend: str = "chroma",
+    memory_policy_id: str = "memory.default"
 ) -> MemoryManager:
     """获取全局记忆管理器"""
     global _memory_manager
     if _memory_manager is None:
-        _memory_manager = MemoryManager(data_dir, vector_backend)
+        _memory_manager = MemoryManager(data_dir, vector_backend, memory_policy_id=memory_policy_id)
     return _memory_manager

@@ -196,3 +196,17 @@ executor.create_task(
 ```
 
 Handlers can read `task.metadata["runtime_context"]` to see the role prompt, prompt versions, system prompt version, and memory policy version used for that execution.
+
+
+## Runtime Memory Policy Adoption
+
+`MemoryManager` can now load a versioned memory policy and enforce it at runtime. Memories below the active `importance_threshold` are skipped, while stored memories and short-term messages are tagged with the active policy id and version.
+
+```python
+from AgentCrew.memory.memory_manager import MemoryManager
+
+memory = MemoryManager(data_dir="data", vector_backend="memory", memory_policy_id="memory.evolution")
+print(memory.get_memory_policy())
+```
+
+This connects memory evolution assets to real retention behavior instead of only recording policy changes.

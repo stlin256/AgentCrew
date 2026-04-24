@@ -1,6 +1,7 @@
 ﻿"""Tests for self-evolution safety primitives."""
 from __future__ import annotations
 
+from AgentCrew.memory.memory_manager import MemoryManager
 from AgentCrew.evolution import (
     EvolutionDomain,
     EvolutionLedger,
@@ -254,3 +255,30 @@ def test_prompt_assembler_uses_versioned_assets(tmp_path):
     assert payload["prompt_version"] == 2
     assert "Implement runtime prompts safely." in payload["content"]
     assert "Memory policy:" in payload["content"]
+
+
+def test_memory_manager_applies_versioned_policy(tmp_path):
+    registry = MemoryPolicyRegistry(tmp_path / "memory_policies.json")
+    registry.seed()
+    registry.update_policy(
+        "memory.default",
+        importance_threshold=8,
+        summarize_after_messages=10,
+        rationale="test policy enforcement",
+    )
+    manager = MemoryManager(
+        data_dir=str(tmp_path),
+        vector_backend="memory",
+        memory_policy_id="memory.default",
+        memory_policy_registry=registry,
+    )
+
+    skipped = manager.remember("low importance", importance=5)
+    kept = manager.remember("high importance", importance=9)
+    manager.add_message("user", "hello")
+    conversation = manager.get_conversation()
+
+    assert skipped is None
+    assert kept is not None
+    assert manager.get_memory_policy()["importance_threshold"] == 8
+    assert conversation[-1]["metadata"]["memory_policy_id"] == "memory.default"
