@@ -199,6 +199,26 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_memory_update(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.update_memory_policy_asset(
+        args.policy_id,
+        retention_days=args.retention_days,
+        summarize_after_messages=args.summarize_after_messages,
+        importance_threshold=args.importance_threshold,
+        rules=args.rule,
+        rationale=args.rationale or "",
+        proposal_id=args.proposal_id,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        policy = payload["memory_policy"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Memory policy: {policy['policy_id']} v{policy['version']}")
+    return 0
+
+
 def cmd_evolve_prompt_update(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     template = args.template
@@ -403,6 +423,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 
+
+
+    evolve_memory_update_parser = evolve_subcommands.add_parser("memory-update", help="Update a versioned memory policy asset.")
+    evolve_memory_update_parser.add_argument("policy_id", help="Memory policy id, e.g. memory.default.")
+    evolve_memory_update_parser.add_argument("--retention-days", type=int, help="Retention window in days.")
+    evolve_memory_update_parser.add_argument("--summarize-after-messages", type=int, help="Summarize after this many messages.")
+    evolve_memory_update_parser.add_argument("--importance-threshold", type=int, help="Minimum importance score to retain.")
+    evolve_memory_update_parser.add_argument("--rule", action="append", help="Replacement memory rule. Repeat for multiple values.")
+    evolve_memory_update_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_memory_update_parser.add_argument("--proposal-id", help="Approved proposal id tied to this update.")
+    evolve_memory_update_parser.add_argument("--rationale", default="", help="Why this memory policy evolved.")
+    _add_json_flag(evolve_memory_update_parser)
+    evolve_memory_update_parser.set_defaults(func=cmd_evolve_memory_update)
 
     evolve_prompt_update_parser = evolve_subcommands.add_parser("prompt-update", help="Update a versioned prompt asset.")
     evolve_prompt_update_parser.add_argument("prompt_id", help="Prompt id, e.g. system.agentcrew or role.developer.")

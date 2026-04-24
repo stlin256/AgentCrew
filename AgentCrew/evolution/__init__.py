@@ -1,5 +1,12 @@
 ﻿"""Self-evolution safety primitives for AgentCrew."""
-from .assets import PromptRegistry, PromptTemplate, RoleProfile, RoleRegistry
+from .assets import (
+    MemoryPolicyProfile,
+    MemoryPolicyRegistry,
+    PromptRegistry,
+    PromptTemplate,
+    RoleProfile,
+    RoleRegistry,
+)
 from .domains import (
     EvolutionDomain,
     EvolutionPolicy,
@@ -16,6 +23,8 @@ from .pipeline import EvolutionPipeline
 from .validator import ValidationGate, ValidationResult
 
 __all__ = [
+    "MemoryPolicyProfile",
+    "MemoryPolicyRegistry",
     "PromptRegistry",
     "PromptTemplate",
     "RoleProfile",

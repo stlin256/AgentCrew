@@ -5,6 +5,7 @@ from AgentCrew.evolution import (
     EvolutionDomain,
     EvolutionLedger,
     EvolutionPipeline,
+    MemoryPolicyRegistry,
     PromptRegistry,
     ProposalStore,
     RoleRegistry,
@@ -197,4 +198,31 @@ def test_pipeline_updates_prompt_and_role_assets(tmp_path):
     assert prompt_result["prompt"]["version"] == 2
     assert role_result["role"]["version"] == 2
     assert "rollback notes" in role_result["role"]["responsibilities"][-1]
+    assert ledger.summarize()["latest_status"] == "applied"
+
+
+def test_pipeline_updates_memory_policy_assets(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        memory_policy_registry=MemoryPolicyRegistry(tmp_path / "memory_policies.json"),
+    )
+    pipeline.seed_assets()
+
+    result = pipeline.update_memory_policy_asset(
+        "memory.evolution",
+        retention_days=365,
+        summarize_after_messages=80,
+        importance_threshold=8,
+        rules=["retain rollback lessons", "link memories to proposal ids"],
+        rationale="strengthen self-evolution memory",
+    )
+
+    policy = result["memory_policy"]
+    assert policy["version"] == 2
+    assert policy["retention_days"] == 365
+    assert "rollback lessons" in policy["rules"][0]
     assert ledger.summarize()["latest_status"] == "applied"

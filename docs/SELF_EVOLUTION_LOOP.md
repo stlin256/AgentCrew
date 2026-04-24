@@ -140,3 +140,18 @@ AgentCrew evolve role-update developer --responsibility "implement changes" --re
 ```
 
 If the update comes from an approved proposal, pass `--proposal-id`; the proposal is marked `applied` and linked to the mutation transaction.
+
+
+## Memory Policy Mutation Flow
+
+Memory behavior is now also a versioned evolution asset. AgentCrew can evolve retention, summarization thresholds, importance thresholds, and explicit memory rules before wiring those policies into runtime memory managers.
+
+```bash
+AgentCrew evolve memory-update memory.evolution --retention-days 365 --summarize-after-messages 80 --importance-threshold 8 --rule "retain rollback lessons" --rule "link memories to proposal ids"
+```
+
+The default memory policy file is:
+
+```text
+data/evolution/memory_policies.json
+```

@@ -7,7 +7,7 @@ from typing import Any
 from .git_ops import GitWorkspace
 from .ledger import EvolutionLedger
 from .validator import ValidationGate
-from .assets import PromptRegistry, RoleRegistry
+from .assets import MemoryPolicyRegistry, PromptRegistry, RoleRegistry
 from .domains import (
     EvolutionDomain,
     EvolutionProposal,
@@ -30,6 +30,7 @@ class EvolutionPipeline:
         proposal_store: ProposalStore | None = None,
         prompt_registry: PromptRegistry | None = None,
         role_registry: RoleRegistry | None = None,
+        memory_policy_registry: MemoryPolicyRegistry | None = None,
     ):
         self.workspace = Path(workspace)
         self.ledger = ledger or EvolutionLedger(self.workspace / "data" / "evolution" / "ledger.jsonl")
@@ -38,6 +39,7 @@ class EvolutionPipeline:
         self.proposal_store = proposal_store or ProposalStore(self.workspace / "data" / "evolution" / "proposals.json")
         self.prompt_registry = prompt_registry or PromptRegistry(self.workspace / "data" / "evolution" / "prompts.json")
         self.role_registry = role_registry or RoleRegistry(self.workspace / "data" / "evolution" / "roles.json")
+        self.memory_policy_registry = memory_policy_registry or MemoryPolicyRegistry(self.workspace / "data" / "evolution" / "memory_policies.json")
 
     def status(self, limit: int = 20) -> dict[str, Any]:
         git_status = self.git.status().to_dict()
@@ -148,6 +150,38 @@ class EvolutionPipeline:
         self.ledger.append(transaction_id, "role-update", "applied", f"Updated role {role_id}", payload)
         return {"transaction_id": transaction_id, **payload}
 
+
+    def update_memory_policy_asset(
+        self,
+        policy_id: str,
+        retention_days: int | None = None,
+        summarize_after_messages: int | None = None,
+        importance_threshold: int | None = None,
+        rules: list[str] | None = None,
+        rationale: str = "",
+        proposal_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a memory policy asset version and record the mutation."""
+        transaction_id = self.ledger.new_transaction_id("memory")
+        policy = self.memory_policy_registry.update_policy(
+            policy_id,
+            retention_days=retention_days,
+            summarize_after_messages=summarize_after_messages,
+            importance_threshold=importance_threshold,
+            rules=rules,
+            rationale=rationale,
+            metadata={"proposal_id": proposal_id} if proposal_id else None,
+        )
+        if proposal_id:
+            self.proposal_store.update_status(
+                proposal_id,
+                ProposalStatus.APPLIED,
+                metadata={"applied_transaction_id": transaction_id},
+            )
+        payload = {"memory_policy": policy.to_dict(), "proposal_id": proposal_id, "rationale": rationale}
+        self.ledger.append(transaction_id, "memory-policy-update", "applied", f"Updated memory policy {policy_id}", payload)
+        return {"transaction_id": transaction_id, **payload}
+
     def proposals_summary(self) -> dict[str, Any]:
         """Return all stored evolution proposals grouped by status/domain."""
         return self.proposal_store.summarize()
@@ -180,17 +214,20 @@ class EvolutionPipeline:
         return {
             "prompts": self.prompt_registry.summarize(),
             "roles": self.role_registry.summarize(),
+            "memory_policies": self.memory_policy_registry.summarize(),
         }
 
     def seed_assets(self, overwrite: bool = False) -> dict[str, Any]:
         """Seed baseline prompt and role assets for future evolution."""
         prompts = self.prompt_registry.seed(overwrite=overwrite)
         roles = self.role_registry.seed(overwrite=overwrite)
+        memory_policies = self.memory_policy_registry.seed(overwrite=overwrite)
         transaction_id = self.ledger.new_transaction_id("asset")
         payload = {
             "overwrite": overwrite,
             "prompt_count": len(prompts),
             "role_count": len(roles),
+            "memory_policy_count": len(memory_policies),
             "assets": self.assets_summary(),
         }
         self.ledger.append(transaction_id, "assets", "seeded", "Seeded versioned evolution assets", payload)

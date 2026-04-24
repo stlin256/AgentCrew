@@ -54,6 +54,29 @@ class RoleProfile:
         return cls(**data)
 
 
+@dataclass(slots=True)
+class MemoryPolicyProfile:
+    """Versioned memory behavior policy for self-evolution."""
+
+    policy_id: str
+    name: str
+    retention_days: int
+    summarize_after_messages: int
+    importance_threshold: int = 5
+    version: int = 1
+    description: str = ""
+    rules: list[str] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
+    updated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "MemoryPolicyProfile":
+        return cls(**data)
+
+
 class PromptRegistry:
     """JSON-backed prompt registry."""
 
@@ -187,6 +210,77 @@ class RoleRegistry:
         }
 
 
+class MemoryPolicyRegistry:
+    """JSON-backed memory policy registry."""
+
+    def __init__(self, path: str | Path = "data/evolution/memory_policies.json"):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def load(self) -> list[MemoryPolicyProfile]:
+        if not self.path.exists():
+            return default_memory_policies()
+        payload = json.loads(self.path.read_text(encoding="utf-8") or "[]")
+        return [MemoryPolicyProfile.from_dict(item) for item in payload]
+
+    def save(self, policies: list[MemoryPolicyProfile]) -> None:
+        payload = [policy.to_dict() for policy in policies]
+        self.path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def seed(self, overwrite: bool = False) -> list[MemoryPolicyProfile]:
+        if self.path.exists() and not overwrite:
+            return self.load()
+        policies = default_memory_policies()
+        self.save(policies)
+        return policies
+
+    def get(self, policy_id: str) -> MemoryPolicyProfile | None:
+        for policy in self.load():
+            if policy.policy_id == policy_id:
+                return policy
+        return None
+
+    def update_policy(
+        self,
+        policy_id: str,
+        retention_days: int | None = None,
+        summarize_after_messages: int | None = None,
+        importance_threshold: int | None = None,
+        rules: list[str] | None = None,
+        rationale: str = "",
+        metadata: dict[str, Any] | None = None,
+    ) -> MemoryPolicyProfile:
+        policies = self.load()
+        for policy in policies:
+            if policy.policy_id != policy_id:
+                continue
+            if retention_days is not None:
+                policy.retention_days = retention_days
+            if summarize_after_messages is not None:
+                policy.summarize_after_messages = summarize_after_messages
+            if importance_threshold is not None:
+                policy.importance_threshold = importance_threshold
+            if rules is not None:
+                policy.rules = rules
+            policy.version += 1
+            policy.updated_at = datetime.now(timezone.utc).isoformat()
+            if rationale:
+                policy.metadata["last_evolution_rationale"] = rationale
+            if metadata:
+                policy.metadata.update(metadata)
+            self.save(policies)
+            return policy
+        raise KeyError(f"Memory policy not found: {policy_id}")
+
+    def summarize(self) -> dict[str, Any]:
+        policies = self.load()
+        return {
+            "memory_policy_path": str(self.path),
+            "memory_policy_count": len(policies),
+            "policies": [policy.to_dict() for policy in policies],
+        }
+
+
 def default_prompts() -> list[PromptTemplate]:
     """Return baseline prompts for core AgentCrew roles."""
     return [
@@ -283,5 +377,37 @@ def default_roles() -> list[RoleProfile]:
             description="Owns documentation, examples, and release notes.",
             responsibilities=["write docs", "maintain examples", "summarize changes", "improve onboarding"],
             capabilities=["documentation", "API explanation", "user guidance"],
+        ),
+    ]
+
+
+def default_memory_policies() -> list[MemoryPolicyProfile]:
+    """Return baseline memory evolution policies."""
+    return [
+        MemoryPolicyProfile(
+            policy_id="memory.default",
+            name="Default Memory Policy",
+            description="Balanced memory retention and summarization for general AgentCrew workflows.",
+            retention_days=30,
+            summarize_after_messages=20,
+            importance_threshold=5,
+            rules=[
+                "Preserve validated self-evolution decisions.",
+                "Summarize long conversations before context becomes noisy.",
+                "Retain explicit user preferences unless superseded.",
+            ],
+        ),
+        MemoryPolicyProfile(
+            policy_id="memory.evolution",
+            name="Self-Evolution Memory Policy",
+            description="Higher-retention memory policy for evolution decisions, validations, and rollback lessons.",
+            retention_days=180,
+            summarize_after_messages=50,
+            importance_threshold=7,
+            rules=[
+                "Retain failed evolution attempts with reasons.",
+                "Link applied proposals to validation results.",
+                "Never discard rollback instructions automatically.",
+            ],
         ),
     ]
