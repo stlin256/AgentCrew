@@ -22,9 +22,12 @@ from .ledger import EvolutionEvent, EvolutionLedger
 from .pipeline import EvolutionPipeline
 from .prompting import PromptAssembler
 from .reporting import EvolutionReport, EvolutionReportStore
+from .scoring import EvolutionScore, EvolutionScorer
 from .validator import ValidationGate, ValidationResult
 
 __all__ = [
+    "EvolutionScore",
+    "EvolutionScorer",
     "EvolutionReport",
     "EvolutionReportStore",
     "PromptAssembler",

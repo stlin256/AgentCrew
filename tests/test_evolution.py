@@ -7,6 +7,7 @@ from AgentCrew.evolution import (
     EvolutionLedger,
     EvolutionPipeline,
     EvolutionReportStore,
+    EvolutionScorer,
     MemoryPolicyRegistry,
     PromptAssembler,
     PromptRegistry,
@@ -436,3 +437,47 @@ def test_apply_proposal_writes_success_report(tmp_path):
     reports = pipeline.report_store.summarize()
     assert reports["report_count"] == 1
     assert reports["statuses"]["passed"] == 1
+
+
+def test_evolution_scorer_recommends_keep_and_rework(tmp_path):
+    store = EvolutionReportStore(tmp_path / "reports.jsonl")
+    passed = store.append(
+        "tx-pass",
+        "proposal_apply",
+        "passed",
+        "Applied and validated proposal",
+        {"proposal_id": "proposal-pass", "validation": {"results": [{"passed": True}, {"passed": True}]}},
+    )
+    failed = store.append(
+        "tx-fail",
+        "proposal_apply",
+        "failed",
+        "Rolled back proposal after validation failure",
+        {"proposal_id": "proposal-fail", "validation": {"results": [{"passed": False}]}},
+    )
+
+    scorer = EvolutionScorer(store)
+    passed_score = scorer.score_report(passed)
+    failed_score = scorer.score_report(failed)
+    summary = scorer.score_recent()
+
+    assert passed_score.recommendation == "keep"
+    assert failed_score.recommendation == "rollback_or_rework"
+    assert summary["recommendations"]["keep"] == 1
+    assert summary["recommendations"]["rollback_or_rework"] == 1
+
+
+def test_pipeline_scores_reports(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append("tx", "proposal_apply", "passed", "ok", {"validation": {"results": [{"passed": True}]}})
+
+    summary = pipeline.score_reports()
+
+    assert summary["report_count"] == 1
+    assert summary["scores"][0]["recommendation"] == "keep"

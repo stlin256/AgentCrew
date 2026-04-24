@@ -281,6 +281,19 @@ def cmd_evolve_memory_propose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_score(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.score_reports(limit=args.limit)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Reports scored: {payload['report_count']}")
+        print(f"Average score: {payload['average_score']:.1f}")
+        for score in payload["scores"]:
+            print(f"- {score['report_id']} score={score['score']} recommendation={score['recommendation']}")
+    return 0
+
+
 def cmd_evolve_reports(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.report_store.summarize(limit=args.limit)
@@ -553,6 +566,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 
+
+
+    evolve_score_parser = evolve_subcommands.add_parser("score", help="Score recent self-evolution reports.")
+    evolve_score_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_score_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to score.")
+    _add_json_flag(evolve_score_parser)
+    evolve_score_parser.set_defaults(func=cmd_evolve_score)
 
     evolve_reports_parser = evolve_subcommands.add_parser("reports", help="List self-evolution outcome reports.")
     evolve_reports_parser.add_argument("--workspace", default=".", help="Workspace root.")

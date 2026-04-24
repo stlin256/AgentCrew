@@ -259,3 +259,21 @@ AgentCrew evolve reports --json
 ```
 
 Reports summarize apply outcomes, validation results, rollback status, and proposal ids so future scoring or autonomous decision logic can reason over past evolution attempts.
+
+
+## Evolution Scoring
+
+Reports can be scored to decide whether an evolution should be kept, iterated, or rolled back/reworked.
+
+```bash
+AgentCrew evolve score
+AgentCrew evolve score --json
+```
+
+The current scorer uses report status, validation checks, proposal linkage, and rollback signals to produce a 0-100 score with one of these recommendations:
+
+- `keep`
+- `iterate`
+- `rollback_or_rework`
+
+This gives future autonomous loops a machine-readable decision signal instead of only raw logs.
