@@ -205,6 +205,25 @@ AgentCrew llm prompt "用一句话介绍 AgentCrew"
 AgentCrew task create "写一份发布说明" --type llm --description "提到验证结果"
 ```
 
+## OpenClaw 快捷安装
+
+OpenClaw 可以直接通过仓库地址安装 AgentCrew：
+
+```text
+https://github.com/stlin256/AgentCrew.git
+```
+
+仓库根目录的 `openclaw.plugin.json` 会指向 `openclaw_plugin/index.js` 和 `openclaw_plugin/install.js`。安装器会自动执行 editable Python 安装、验证 CLI 与 LLM 配置，并初始化演化资产，让 OpenClaw 安装后即可调用 AgentCrew。
+
+手动验证：
+
+```bash
+node openclaw_plugin/install.js
+node openclaw_plugin/index.js agentcrew.version
+```
+
+更多命令见 [`openclaw_plugin/README.md`](openclaw_plugin/README.md)。
+
 ## 团队角色
 
 | 角色 | 代码 | 职责 |

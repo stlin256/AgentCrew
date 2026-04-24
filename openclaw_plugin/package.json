@@ -1,0 +1,16 @@
+﻿{
+  "name": "agentcrew-openclaw-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenClaw bridge for installing and invoking AgentCrew from a repository URL.",
+  "main": "index.js",
+  "scripts": {
+    "install:agentcrew": "node install.js",
+    "smoke": "node index.js smoke"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["openclaw", "agentcrew", "multi-agent", "llm", "self-evolution"],
+  "license": "MIT"
+}

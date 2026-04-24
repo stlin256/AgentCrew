@@ -437,6 +437,26 @@ AgentCrew task create "Write release notes" --type llm --description "Mention va
 See [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) for provider-specific examples.
 
 
+## OpenClaw Quick Install
+
+AgentCrew can be installed by OpenClaw directly from the repository URL:
+
+```text
+https://github.com/stlin256/AgentCrew.git
+```
+
+The root `openclaw.plugin.json` points OpenClaw to `openclaw_plugin/index.js` and `openclaw_plugin/install.js`. The installer performs an editable Python install, verifies the CLI and LLM configuration, and seeds evolution assets so OpenClaw can immediately call AgentCrew commands.
+
+Manual smoke test:
+
+```bash
+node openclaw_plugin/install.js
+node openclaw_plugin/index.js agentcrew.version
+```
+
+See [`openclaw_plugin/README.md`](openclaw_plugin/README.md) for exposed commands.
+
+
 ## Development Checks
 
 ```bash

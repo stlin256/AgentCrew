@@ -1,0 +1,38 @@
+﻿{
+  "schemaVersion": "1.0",
+  "name": "agentcrew",
+  "displayName": "AgentCrew",
+  "version": "0.1.0",
+  "description": "Enterprise multi-agent collaboration framework with guarded self-evolution and multi-provider LLM support.",
+  "repository": "https://github.com/stlin256/AgentCrew.git",
+  "entry": "openclaw_plugin/index.js",
+  "install": {
+    "command": "node",
+    "args": ["openclaw_plugin/install.js"]
+  },
+  "capabilities": [
+    "multi-agent-tasks",
+    "llm-providers",
+    "self-evolution",
+    "memory-policies",
+    "upstream-safe-snapshots"
+  ],
+  "commands": [
+    {
+      "name": "agentcrew.install",
+      "description": "Install AgentCrew from this repository into the active Python environment."
+    },
+    {
+      "name": "agentcrew.llm.prompt",
+      "description": "Send a prompt through AgentCrew's configured LLM provider."
+    },
+    {
+      "name": "agentcrew.evolve.loop",
+      "description": "Run one guarded observe-score-recommend-propose evolution loop."
+    },
+    {
+      "name": "agentcrew.evolve.snapshot",
+      "description": "Fingerprint protected local self-evolution state."
+    }
+  ]
+}
