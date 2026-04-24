@@ -223,3 +223,15 @@ AgentCrew evolve apply proposal-abc123
 ```
 
 When applied, the prompt asset version is incremented, the proposal is marked `applied`, and the ledger records the mutation transaction.
+
+
+Role and memory proposals use the same apply gate:
+
+```bash
+AgentCrew evolve role-propose qa --goal "Improve QA rollback validation" --responsibility "verify rollback evidence"
+AgentCrew evolve memory-propose memory.default --goal "Retain validated lessons" --retention-days 90 --importance-threshold 6
+AgentCrew evolve approve proposal-abc123
+AgentCrew evolve apply proposal-abc123
+```
+
+This extends proposal application beyond prompts while preserving the same approval requirement and ledger audit trail.

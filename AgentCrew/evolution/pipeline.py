@@ -212,6 +212,75 @@ class EvolutionPipeline:
         self.ledger.append(transaction_id, "plan", "proposed", f"Created prompt update proposal for {prompt_id}", payload)
         return {"transaction_id": transaction_id, **payload}
 
+
+    def propose_role_update(
+        self,
+        role_id: str,
+        goal: str,
+        responsibilities: list[str] | None = None,
+        capabilities: list[str] | None = None,
+        constraints: list[str] | None = None,
+        rationale: str = "",
+        risk: str = "medium",
+    ) -> dict[str, Any]:
+        """Create an applicable proposal for a concrete role asset mutation."""
+        transaction_id = self.ledger.new_transaction_id("plan")
+        target = next(target for target in built_in_targets() if target.domain == EvolutionDomain.ROLES)
+        role = self.role_registry.get(role_id)
+        proposal = EvolutionProposal(
+            target=target,
+            goal=goal,
+            rationale=rationale or f"Update role asset {role_id} through the governed proposal flow.",
+            risk=risk,
+            metadata={
+                "operation": "role_update",
+                "role_id": role_id,
+                "current_version": role.version if role else None,
+                "responsibilities": responsibilities,
+                "capabilities": capabilities,
+                "constraints": constraints,
+            },
+        )
+        self.proposal_store.add(proposal)
+        payload = {"proposal": proposal.to_dict()}
+        self.ledger.append(transaction_id, "plan", "proposed", f"Created role update proposal for {role_id}", payload)
+        return {"transaction_id": transaction_id, **payload}
+
+    def propose_memory_policy_update(
+        self,
+        policy_id: str,
+        goal: str,
+        retention_days: int | None = None,
+        summarize_after_messages: int | None = None,
+        importance_threshold: int | None = None,
+        rules: list[str] | None = None,
+        rationale: str = "",
+        risk: str = "medium",
+    ) -> dict[str, Any]:
+        """Create an applicable proposal for a concrete memory policy mutation."""
+        transaction_id = self.ledger.new_transaction_id("plan")
+        target = next(target for target in built_in_targets() if target.domain == EvolutionDomain.MEMORY)
+        policy = self.memory_policy_registry.get(policy_id)
+        proposal = EvolutionProposal(
+            target=target,
+            goal=goal,
+            rationale=rationale or f"Update memory policy asset {policy_id} through the governed proposal flow.",
+            risk=risk,
+            metadata={
+                "operation": "memory_policy_update",
+                "policy_id": policy_id,
+                "current_version": policy.version if policy else None,
+                "retention_days": retention_days,
+                "summarize_after_messages": summarize_after_messages,
+                "importance_threshold": importance_threshold,
+                "rules": rules,
+            },
+        )
+        self.proposal_store.add(proposal)
+        payload = {"proposal": proposal.to_dict()}
+        self.ledger.append(transaction_id, "plan", "proposed", f"Created memory policy update proposal for {policy_id}", payload)
+        return {"transaction_id": transaction_id, **payload}
+
     def apply_proposal(self, proposal_id: str) -> dict[str, Any]:
         """Apply an approved proposal when it contains a supported operation."""
         proposal = self.proposal_store.get(proposal_id)
@@ -225,6 +294,25 @@ class EvolutionPipeline:
             return self.update_prompt_asset(
                 proposal.metadata["prompt_id"],
                 proposal.metadata["template"],
+                rationale=proposal.rationale,
+                proposal_id=proposal.proposal_id,
+            )
+        if operation == "role_update":
+            return self.update_role_asset(
+                proposal.metadata["role_id"],
+                responsibilities=proposal.metadata.get("responsibilities"),
+                capabilities=proposal.metadata.get("capabilities"),
+                constraints=proposal.metadata.get("constraints"),
+                rationale=proposal.rationale,
+                proposal_id=proposal.proposal_id,
+            )
+        if operation == "memory_policy_update":
+            return self.update_memory_policy_asset(
+                proposal.metadata["policy_id"],
+                retention_days=proposal.metadata.get("retention_days"),
+                summarize_after_messages=proposal.metadata.get("summarize_after_messages"),
+                importance_threshold=proposal.metadata.get("importance_threshold"),
+                rules=proposal.metadata.get("rules"),
                 rationale=proposal.rationale,
                 proposal_id=proposal.proposal_id,
             )

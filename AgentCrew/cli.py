@@ -240,6 +240,47 @@ def cmd_evolve_memory_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_role_propose(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.propose_role_update(
+        args.role_id,
+        goal=args.goal,
+        responsibilities=args.responsibility,
+        capabilities=args.capability,
+        constraints=args.constraint,
+        rationale=args.rationale or "",
+        risk=args.risk,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        proposal = payload["proposal"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Proposal: {proposal['proposal_id']}")
+    return 0
+
+
+def cmd_evolve_memory_propose(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.propose_memory_policy_update(
+        args.policy_id,
+        goal=args.goal,
+        retention_days=args.retention_days,
+        summarize_after_messages=args.summarize_after_messages,
+        importance_threshold=args.importance_threshold,
+        rules=args.rule,
+        rationale=args.rationale or "",
+        risk=args.risk,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        proposal = payload["proposal"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Proposal: {proposal['proposal_id']}")
+    return 0
+
+
 def cmd_evolve_prompt_propose(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     template = args.template
@@ -498,6 +539,32 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json_flag(evolve_prompt_build_parser)
     evolve_prompt_build_parser.set_defaults(func=cmd_evolve_prompt_build)
 
+
+
+    evolve_role_propose_parser = evolve_subcommands.add_parser("role-propose", help="Create an applicable role update proposal.")
+    evolve_role_propose_parser.add_argument("role_id", help="Role id, e.g. developer.")
+    evolve_role_propose_parser.add_argument("--goal", required=True, help="Proposal goal.")
+    evolve_role_propose_parser.add_argument("--responsibility", action="append", help="Replacement responsibility. Repeat for multiple values.")
+    evolve_role_propose_parser.add_argument("--capability", action="append", help="Replacement capability. Repeat for multiple values.")
+    evolve_role_propose_parser.add_argument("--constraint", action="append", help="Replacement constraint. Repeat for multiple values.")
+    evolve_role_propose_parser.add_argument("--rationale", default="", help="Proposal rationale.")
+    evolve_role_propose_parser.add_argument("--risk", choices=["low", "medium", "high"], default="medium", help="Expected risk level.")
+    evolve_role_propose_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_role_propose_parser)
+    evolve_role_propose_parser.set_defaults(func=cmd_evolve_role_propose)
+
+    evolve_memory_propose_parser = evolve_subcommands.add_parser("memory-propose", help="Create an applicable memory policy update proposal.")
+    evolve_memory_propose_parser.add_argument("policy_id", help="Memory policy id, e.g. memory.default.")
+    evolve_memory_propose_parser.add_argument("--goal", required=True, help="Proposal goal.")
+    evolve_memory_propose_parser.add_argument("--retention-days", type=int, help="Retention window in days.")
+    evolve_memory_propose_parser.add_argument("--summarize-after-messages", type=int, help="Summarize after this many messages.")
+    evolve_memory_propose_parser.add_argument("--importance-threshold", type=int, help="Minimum importance score to retain.")
+    evolve_memory_propose_parser.add_argument("--rule", action="append", help="Replacement memory rule. Repeat for multiple values.")
+    evolve_memory_propose_parser.add_argument("--rationale", default="", help="Proposal rationale.")
+    evolve_memory_propose_parser.add_argument("--risk", choices=["low", "medium", "high"], default="medium", help="Expected risk level.")
+    evolve_memory_propose_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_memory_propose_parser)
+    evolve_memory_propose_parser.set_defaults(func=cmd_evolve_memory_propose)
 
     evolve_prompt_propose_parser = evolve_subcommands.add_parser("prompt-propose", help="Create an applicable prompt update proposal.")
     evolve_prompt_propose_parser.add_argument("prompt_id", help="Prompt id, e.g. role.developer.")

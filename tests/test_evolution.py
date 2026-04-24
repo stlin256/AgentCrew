@@ -311,3 +311,42 @@ def test_pipeline_applies_approved_prompt_update_proposal(tmp_path):
     assert applied["prompt"]["version"] == 2
     assert pipeline.proposal_store.get(proposal_id).status.value == "applied"
     assert "approved proposal apply" in pipeline.prompt_registry.get("role.developer").template
+
+
+def test_pipeline_applies_role_and_memory_update_proposals(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        role_registry=RoleRegistry(tmp_path / "roles.json"),
+        memory_policy_registry=MemoryPolicyRegistry(tmp_path / "memory_policies.json"),
+    )
+    pipeline.seed_assets()
+    role_proposal = pipeline.propose_role_update(
+        "qa",
+        goal="Improve QA rollback validation",
+        responsibilities=["verify rollback evidence"],
+        capabilities=["regression gates"],
+        risk="low",
+    )["proposal"]["proposal_id"]
+    memory_proposal = pipeline.propose_memory_policy_update(
+        "memory.default",
+        goal="Retain validated evolution lessons longer",
+        retention_days=90,
+        importance_threshold=6,
+        rules=["retain validated lessons"],
+        risk="low",
+    )["proposal"]["proposal_id"]
+    pipeline.set_proposal_status(role_proposal, "approved")
+    pipeline.set_proposal_status(memory_proposal, "approved")
+
+    role_result = pipeline.apply_proposal(role_proposal)
+    memory_result = pipeline.apply_proposal(memory_proposal)
+
+    assert role_result["role"]["version"] == 2
+    assert role_result["role"]["responsibilities"] == ["verify rollback evidence"]
+    assert memory_result["memory_policy"]["retention_days"] == 90
+    assert pipeline.proposal_store.get(role_proposal).status.value == "applied"
+    assert pipeline.proposal_store.get(memory_proposal).status.value == "applied"
