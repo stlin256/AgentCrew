@@ -60,8 +60,36 @@ Each line is a JSON event containing a transaction id, phase, status, message, m
 
 ## Next Iterations
 
-1. Add worktree creation and cleanup helpers.
+1. Add approval and promotion from proposals into isolated worktree patches.
 2. Add mutation policies for low-risk edits.
 3. Add patch generation and rollback records.
 4. Add three-way upstream integration branches.
 5. Promote successful validation cycles into reviewed commits or pull requests.
+
+
+## System Evolution Domains
+
+AgentCrew treats self-evolution as more than code repair. The evolution model now includes these domains:
+
+| Domain | What can evolve | Initial safety posture |
+| --- | --- | --- |
+| `roles` | Agent roles, responsibilities, team composition, role metadata. | Proposal-only, review required. |
+| `prompts` | System prompts, role prompts, planning instructions, evaluation rubrics. | Proposal-only, review required. |
+| `memory` | Memory schema, retention rules, summarization, vector backend behavior. | Proposal-only, review required. |
+| `architecture` | Module boundaries, public APIs, plugin surfaces, orchestration topology. | Proposal-only, review required. |
+| `code` | Source code, tests, validation commands, docs tied to behavior. | Proposal-only, validation and review required. |
+
+Create proposals without mutating files:
+
+```bash
+AgentCrew evolve plan "Improve autonomous prompt and memory evolution"
+AgentCrew evolve plan "Refine developer and QA responsibilities" --domain roles --domain prompts --json
+```
+
+The proposal store defaults to:
+
+```text
+data/evolution/proposals.json
+```
+
+Each proposal records the target, goal, rationale, risk, policy metadata, and status. Later iterations can promote approved proposals into isolated worktree patches.

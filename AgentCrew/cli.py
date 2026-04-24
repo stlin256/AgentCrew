@@ -199,6 +199,25 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_plan(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.plan_system_evolution(
+        goal=args.goal,
+        domains=args.domain,
+        risk=args.risk,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Goal: {payload['goal']}")
+        print(f"Proposals: {payload['proposal_count']}")
+        for proposal in payload["proposals"]:
+            target = proposal["target"]
+            print(f"- {target['domain']}: {target['name']} [{proposal['risk']}]")
+    return 0
+
+
 def cmd_evolve_run(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.run_validation_cycle(dry_run=not args.apply)
@@ -299,6 +318,20 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_status_parser.add_argument("--limit", type=int, default=20, help="Number of recent ledger events to show.")
     _add_json_flag(evolve_status_parser)
     evolve_status_parser.set_defaults(func=cmd_evolve_status)
+
+
+    evolve_plan_parser = evolve_subcommands.add_parser("plan", help="Create non-mutating proposals for system self-evolution.")
+    evolve_plan_parser.add_argument("goal", help="Evolution goal to plan for.")
+    evolve_plan_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_plan_parser.add_argument(
+        "--domain",
+        action="append",
+        choices=["roles", "prompts", "memory", "architecture", "code"],
+        help="Limit planning to one domain. Repeat for multiple domains.",
+    )
+    evolve_plan_parser.add_argument("--risk", choices=["low", "medium", "high"], default="medium", help="Expected risk level.")
+    _add_json_flag(evolve_plan_parser)
+    evolve_plan_parser.set_defaults(func=cmd_evolve_plan)
 
     evolve_run_parser = evolve_subcommands.add_parser("run", help="Run a validation-only evolution cycle.")
     evolve_run_parser.add_argument("--workspace", default=".", help="Workspace root.")

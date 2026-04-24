@@ -7,6 +7,13 @@ from typing import Any
 from .git_ops import GitWorkspace
 from .ledger import EvolutionLedger
 from .validator import ValidationGate
+from .domains import (
+    EvolutionDomain,
+    EvolutionProposal,
+    ProposalStore,
+    built_in_targets,
+    default_policies,
+)
 
 
 class EvolutionPipeline:
@@ -18,11 +25,13 @@ class EvolutionPipeline:
         ledger: EvolutionLedger | None = None,
         validator: ValidationGate | None = None,
         git_workspace: GitWorkspace | None = None,
+        proposal_store: ProposalStore | None = None,
     ):
         self.workspace = Path(workspace)
         self.ledger = ledger or EvolutionLedger(self.workspace / "data" / "evolution" / "ledger.jsonl")
         self.validator = validator or ValidationGate(self.workspace)
         self.git = git_workspace or GitWorkspace(self.workspace)
+        self.proposal_store = proposal_store or ProposalStore(self.workspace / "data" / "evolution" / "proposals.json")
 
     def status(self, limit: int = 20) -> dict[str, Any]:
         git_status = self.git.status().to_dict()
@@ -31,6 +40,9 @@ class EvolutionPipeline:
             "workspace": str(self.workspace),
             "git": git_status,
             "ledger": ledger_summary,
+            "proposals": self.proposal_store.summarize(),
+            "targets": [target.to_dict() for target in built_in_targets()],
+            "policies": {domain.value: policy.to_dict() for domain, policy in default_policies().items()},
         }
 
     def run_validation_cycle(self, dry_run: bool = True) -> dict[str, Any]:
@@ -70,6 +82,49 @@ class EvolutionPipeline:
             "error": "Mutation mode is not implemented yet.",
             "results": validation["results"],
         }
+
+
+    def plan_system_evolution(
+        self,
+        goal: str,
+        domains: list[str] | None = None,
+        risk: str = "medium",
+    ) -> dict[str, Any]:
+        """Create non-mutating proposals across roles, prompts, memory, architecture, and code."""
+        transaction_id = self.ledger.new_transaction_id("plan")
+        selected_domains = {EvolutionDomain(item) for item in domains} if domains else set(EvolutionDomain)
+        policies = default_policies()
+        proposals: list[EvolutionProposal] = []
+
+        for target in built_in_targets():
+            if target.domain not in selected_domains:
+                continue
+            policy = policies[target.domain]
+            proposal = EvolutionProposal(
+                target=target,
+                goal=goal,
+                rationale=(
+                    f"Plan how to evolve {target.domain.value} safely while preserving "
+                    "validated prior self-evolution results."
+                ),
+                risk=risk,
+                metadata={
+                    "policy": policy.to_dict(),
+                    "auto_apply_allowed": policy.auto_apply and not policy.requires_review,
+                },
+            )
+            self.proposal_store.add(proposal)
+            proposals.append(proposal)
+
+        payload = {
+            "goal": goal,
+            "domains": sorted(domain.value for domain in selected_domains),
+            "risk": risk,
+            "proposal_count": len(proposals),
+            "proposals": [proposal.to_dict() for proposal in proposals],
+        }
+        self.ledger.append(transaction_id, "plan", "proposed", "Created system evolution proposals", payload)
+        return {"transaction_id": transaction_id, **payload}
 
     def upstream_plan(self, remote: str = "origin") -> dict[str, Any]:
         transaction_id = self.ledger.new_transaction_id("sync")

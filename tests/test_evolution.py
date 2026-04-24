@@ -1,7 +1,7 @@
 ﻿"""Tests for self-evolution safety primitives."""
 from __future__ import annotations
 
-from AgentCrew.evolution import EvolutionLedger, EvolutionPipeline, ValidationGate
+from AgentCrew.evolution import EvolutionDomain, EvolutionLedger, EvolutionPipeline, ProposalStore, ValidationGate
 
 
 class PassingValidator:
@@ -81,3 +81,29 @@ def test_validation_gate_summary_uses_custom_checks(tmp_path):
     summary = gate.run_summary(checks=[("python", ["python", "-c", "print('ok')"])])
     assert summary["passed"] is True
     assert summary["results"][0]["name"] == "python"
+
+
+def test_pipeline_plans_system_evolution_domains(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    store = ProposalStore(tmp_path / "proposals.json")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=store,
+    )
+
+    plan = pipeline.plan_system_evolution(
+        goal="Improve autonomous role, prompt, memory, architecture, and code evolution.",
+        domains=["roles", "prompts", "memory"],
+        risk="medium",
+    )
+
+    assert plan["proposal_count"] == 3
+    assert {proposal.target.domain for proposal in store.load()} == {
+        EvolutionDomain.ROLES,
+        EvolutionDomain.PROMPTS,
+        EvolutionDomain.MEMORY,
+    }
+    assert store.summarize()["statuses"]["proposed"] == 3
