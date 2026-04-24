@@ -623,7 +623,9 @@ def test_autonomous_loop_scores_apply_reports_and_creates_followups(tmp_path):
     assert result["scores"]["report_count"] == 1
     assert result["scores"]["report_type"] == "proposal_apply"
     assert result["followup"]["proposal_count"] == 1
+    assert "created 1 follow-up proposals" in result["summary"]
     assert result["report"]["report_type"] == "evolution_loop"
+    assert result["report"]["summary"] == result["summary"]
 
 
 def test_autonomous_loop_blocks_followups_when_validation_fails(tmp_path):

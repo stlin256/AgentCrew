@@ -316,6 +316,7 @@ def cmd_evolve_loop(args: argparse.Namespace) -> int:
         _print_json(payload)
     else:
         print(f"Transaction: {payload['transaction_id']}")
+        print(payload["summary"])
         print(f"Validation: {'passed' if payload['validation'].get('passed') else 'blocked'}")
         print(f"Reports scored: {payload['scores']['report_count']}")
         print(f"Next action: {payload['recommendations']['next_action']}")

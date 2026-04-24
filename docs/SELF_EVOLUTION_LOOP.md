@@ -319,3 +319,5 @@ AgentCrew evolve loop --limit 10
 The loop validates the workspace, scores recent `proposal_apply` reports, produces recommendations, and creates any missing follow-up proposals. It also writes an `evolution_loop` report, but scoring intentionally ignores loop reports and only scores proposal application reports. This prevents recursive bookkeeping noise from steering the next iteration.
 
 If validation fails, the loop records the blocked iteration and skips follow-up proposal generation. The command is therefore safe for scheduled automation: it observes and plans, but it does not approve or apply mutations.
+
+Each loop report includes a compact summary with validation status, scored report count, next action, created follow-up proposal count, and duplicate skip count. This makes long-running loops auditable from `AgentCrew evolve reports` without parsing the full JSON payload.

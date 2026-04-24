@@ -79,6 +79,7 @@ class EvolutionPipeline:
             "recommendations": recommendations,
             "followup": followup,
         }
+        payload["summary"] = self._loop_summary(payload)
         self.ledger.append(
             transaction_id,
             "loop-finish",
@@ -90,10 +91,22 @@ class EvolutionPipeline:
             transaction_id,
             "evolution_loop",
             status,
-            "Completed autonomous evolution loop iteration",
+            payload["summary"],
             payload,
         )
         return {"transaction_id": transaction_id, "report": report.to_dict(), **payload}
+
+    def _loop_summary(self, payload: dict[str, Any]) -> str:
+        validation_status = "passed" if payload["validation"].get("passed") else "blocked"
+        report_count = payload["scores"].get("report_count", 0)
+        next_action = payload["recommendations"].get("next_action", "observe")
+        proposal_count = payload["followup"].get("proposal_count", 0)
+        skipped_count = payload["followup"].get("skipped_count", 0)
+        return (
+            f"Loop validation {validation_status}; scored {report_count} apply reports; "
+            f"next action {next_action}; created {proposal_count} follow-up proposals; "
+            f"skipped {skipped_count}."
+        )
 
     def create_followup_proposals(self, limit: int = 20) -> dict[str, Any]:
         """Turn non-keep recommendations into auditable follow-up proposals."""
