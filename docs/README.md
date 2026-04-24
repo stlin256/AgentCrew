@@ -109,6 +109,20 @@ comm.send_message(
 
 ---
 
+
+## Development Checks
+
+Run the local compatibility checks before submitting changes:
+
+```bash
+python -m compileall -q AgentCrew
+python -m pytest
+```
+
+The GitHub Actions CI matrix runs these checks on Windows, Linux, and macOS for Python 3.10 through 3.13.
+
+---
+
 ## API Reference
 
 ### `load_teams(config_path: str) -> Dict[str, AgentTeam]`

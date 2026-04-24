@@ -10,12 +10,13 @@ This plan tracks the compatibility and supportability work needed to move AgentC
 - Normalize UTF-8 source files that are imported during normal use.
 - Add tests for CLI and path compatibility.
 
-Status: started. The CLI entry point and call log path defaults are implemented.
+Status: in progress. The CLI entry point, portable call log defaults, package compile checks, typed package marker, pytest collection scope, and CI matrix are implemented.
 
 ## P1 - Compatibility Matrix
 
-- Validate Python 3.10, 3.11, 3.12, 3.13, and 3.14 where available.
+- Validate Python 3.10, 3.11, 3.12, and 3.13 in CI.
 - Run tests on Windows, Linux, and macOS in CI.
+- Keep Python 3.14 metadata provisional until the CI ecosystem fully supports it.
 - Replace remaining hard-coded paths with `pathlib.Path`.
 - Document environment variables and config precedence.
 - Split optional runtime features into extras such as `dev`, `server`, and `memory`.

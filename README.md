@@ -395,3 +395,13 @@ AgentCrew task stats --json
 ```
 
 See [`docs/CLI.md`](docs/CLI.md) for full command usage and [`docs/ITERATION_PLAN.md`](docs/ITERATION_PLAN.md) for the compatibility and supportability roadmap.
+
+
+## Development Checks
+
+```bash
+python -m compileall -q AgentCrew
+python -m pytest
+```
+
+CI runs the same checks across Windows, Linux, and macOS for Python 3.10-3.13.

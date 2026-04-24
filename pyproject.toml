@@ -40,6 +40,9 @@ dev = [
     "ruff>=0.1",
     "mypy>=1.0",
 ]
+tools = [
+    "psutil>=5.9",
+]
 
 [project.urls]
 Homepage = "https://github.com/none-ai/AgentCrew"
@@ -55,3 +58,9 @@ include = ["AgentCrew*"]
 
 [tool.setuptools.package-data]
 AgentCrew = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q"
+

@@ -4,3 +4,8 @@ data/
 .env
 .venv/
 *.egg-info/
+.pytest_cache/
+.pytest-tmp/
+.ruff_cache/
+build/
+dist/

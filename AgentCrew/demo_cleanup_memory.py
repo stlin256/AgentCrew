@@ -1,117 +1,84 @@
-"""
-AgentCrew 清理和记忆模块使用示例
-"""
-import os
-import sys
+﻿"""Demo for AgentCrew cleanup and memory modules."""
+from __future__ import annotations
 
-# 设置路径
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pathlib import Path
 
-from cleanup import AutoCleaner, CleanupScheduler, CleanupPolicy
-from memory import MemoryManager, get_memory_manager
+try:
+    from .cleanup import AutoCleaner, CleanupPolicy, CleanupScheduler
+    from .memory import get_memory_manager
+except ImportError:  # Allows `python AgentCrew/demo_cleanup_memory.py`.
+    from cleanup import AutoCleaner, CleanupPolicy, CleanupScheduler
+    from memory import get_memory_manager
 
 
-def demo_cleanup():
-    """演示清理模块"""
-    
-    # 创建清理器
-    cleaner = AutoCleaner(data_dir="./data")
-    
-    # 查看统计信息
+DATA_DIR = Path("./data")
+
+
+def demo_cleanup(data_dir: Path = DATA_DIR):
+    """Run a dry-run cleanup and return the cleaner plus scheduler."""
+    cleaner = AutoCleaner(data_dir=str(data_dir))
+
     try:
+        from .cleanup.task_cleaner import TaskCleaner
+    except ImportError:
         from cleanup.task_cleaner import TaskCleaner
-        task_cleaner = TaskCleaner("./data")
+
+    try:
+        task_cleaner = TaskCleaner(str(data_dir))
         stats = task_cleaner.get_task_stats()
-    except Exception as e:
-    
-    # 模拟清理任务（干运行）
+        print(f"Task cleanup stats: {stats}")
+    except Exception as exc:
+        print(f"Task stats are unavailable: {exc}")
+
     results = cleaner.clean_all(
         policy=CleanupPolicy.DRY_RUN,
         max_age_days=30,
-        archive=True
+        archive=True,
     )
-    
-    # 设置定时清理
-    scheduler = CleanupScheduler(data_dir="./data")
-    scheduler.set_schedule(
-        interval="daily",  # 每天
-        hour=3  # 凌晨3点
-    )
+    print(f"Dry-run cleanup results: {results}")
+
+    scheduler = CleanupScheduler(data_dir=str(data_dir))
+    scheduler.set_schedule(interval="daily", hour=3)
     scheduler.set_cleanup_config(
         max_age_days=30,
         archive=True,
-        archive_dir="./data/archives"
+        archive_dir=str(data_dir / "archives"),
     )
-    
     return cleaner, scheduler
 
 
-def demo_memory():
-    """演示记忆模块"""
-    
-    # 创建记忆管理器
-    memory = get_memory_manager(data_dir="./data", vector_backend="memory")
-    
-    # 添加一些记忆
+def demo_memory(data_dir: Path = DATA_DIR):
+    """Store and recall sample memories."""
+    memory = get_memory_manager(data_dir=str(data_dir), vector_backend="memory")
+
     memory.remember(
-        content="AgentCrew是一个智能代理框架,支持多代理协作",
+        content="AgentCrew is a multi-agent collaboration framework.",
         memory_type="knowledge",
-        importance=8
+        importance=8,
     )
-    
     memory.remember(
-        content="用户偏好: 简洁风格的回复",
+        content="The user prefers concise technical explanations.",
         memory_type="preference",
-        importance=7
+        importance=7,
     )
-    
-    memory.remember(
-        content="项目使用Python开发,依赖chromadb进行向量存储",
-        memory_type="fact",
-        importance=6
-    )
-    
-    
-    # 添加会话消息
-    memory.add_message("user", "你好,帮我介绍一下AgentCrew")
-    memory.add_message("assistant", "AgentCrew是一个智能代理框架...")
-    memory.add_message("user", "它支持哪些功能?")
-    memory.add_message("assistant", "AgentCrew支持多代理协作、任务调度等功能")
-    
-    # 检索记忆
-    results = memory.recall("代理 框架")
-    for r in results:
-    
-    # 获取上下文
-    context = memory.get_context(query="代理功能", include_long_term=True)
-    
-    # 获取统计
+
+    memory.add_message("user", "Please introduce AgentCrew.")
+    memory.add_message("assistant", "AgentCrew coordinates teams, tasks, and messages.")
+
+    results = memory.recall("agent framework")
+    print(f"Recalled {len(results)} memories")
+
+    context = memory.get_context(query="agent capabilities", include_long_term=True)
+    print(f"Context keys: {list(context.keys()) if isinstance(context, dict) else type(context)}")
+
     stats = memory.get_stats()
-    
-    # 添加交互并提取到长期记忆
-    memory.add_interaction(
-        user_message="记住,我喜欢详细的技术解释",
-        assistant_message="好的,我以后会提供详细的技术说明",
-        important=True
-    )
-    
-    # 再次检索
-    results = memory.recall("详细 技术 解释")
-    
+    print(f"Memory stats: {stats}")
     return memory
 
 
-def main():
-    """主函数"""
-    
-    # 演示清理模块
-    cleaner, scheduler = demo_cleanup()
-    
-    # 演示记忆模块
-    memory = demo_memory()
-    
-    
-    # 显示最终统计
+def main() -> None:
+    demo_cleanup()
+    demo_memory()
 
 
 if __name__ == "__main__":
