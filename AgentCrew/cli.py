@@ -293,6 +293,20 @@ def cmd_evolve_recommend(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_follow_up(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.create_followup_proposals(limit=args.limit)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Next action: {payload['next_action']}")
+        print(f"Follow-up proposals: {payload['proposal_count']}")
+        for proposal in payload["proposals"]:
+            print(f"- {proposal['proposal_id']} [{proposal['target']['domain']}] {proposal['goal']}")
+    return 0
+
+
 def cmd_evolve_score(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.score_reports(limit=args.limit)
@@ -586,6 +600,15 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_recommend_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to analyze.")
     _add_json_flag(evolve_recommend_parser)
     evolve_recommend_parser.set_defaults(func=cmd_evolve_recommend)
+
+    evolve_follow_up_parser = evolve_subcommands.add_parser(
+        "follow-up",
+        help="Create follow-up proposals from evolution recommendations.",
+    )
+    evolve_follow_up_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_follow_up_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to analyze.")
+    _add_json_flag(evolve_follow_up_parser)
+    evolve_follow_up_parser.set_defaults(func=cmd_evolve_follow_up)
 
     evolve_score_parser = evolve_subcommands.add_parser("score", help="Score recent self-evolution reports.")
     evolve_score_parser.add_argument("--workspace", default=".", help="Workspace root.")

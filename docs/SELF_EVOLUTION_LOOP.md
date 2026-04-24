@@ -289,3 +289,16 @@ AgentCrew evolve recommend --json
 ```
 
 Recommendations prioritize failed or rolled-back evolutions, suggest follow-up iterations for middling scores, and preserve high-scoring changes while monitoring future reports.
+
+
+## Follow-up Proposal Generation
+
+Recommendations can now be converted back into governed proposals, closing the observe -> score -> recommend -> propose loop without automatically mutating code.
+
+```bash
+AgentCrew evolve follow-up
+AgentCrew evolve follow-up --json
+AgentCrew evolve follow-up --limit 10
+```
+
+`keep` recommendations are skipped. `plan_followup` recommendations create architecture follow-up proposals, while `rollback_or_rework` recommendations create high-risk code rework proposals. Every generated proposal records the source report, transaction, original proposal id when available, score evidence, and `auto_apply_allowed=false` so human or higher-level policy review remains required before mutation.

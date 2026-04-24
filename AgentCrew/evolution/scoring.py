@@ -69,7 +69,11 @@ class EvolutionScorer:
             score=score,
             recommendation=recommendation,
             reasons=reasons,
-            metadata={"report_status": report.status, "report_type": report.report_type},
+            metadata={
+                "report_status": report.status,
+                "report_type": report.report_type,
+                "proposal_id": report.metadata.get("proposal_id"),
+            },
         )
 
     def score_recent(self, limit: int = 20) -> dict[str, Any]:

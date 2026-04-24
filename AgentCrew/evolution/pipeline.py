@@ -50,9 +50,70 @@ class EvolutionPipeline:
         """Recommend next actions from scored evolution reports."""
         return EvolutionRecommender(EvolutionScorer(self.report_store)).recommend(limit=limit)
 
+    def create_followup_proposals(self, limit: int = 20) -> dict[str, Any]:
+        """Turn non-keep recommendations into auditable follow-up proposals."""
+        transaction_id = self.ledger.new_transaction_id("followup")
+        recommendations = self.recommend_next_actions(limit=limit)
+        targets = {target.domain: target for target in built_in_targets()}
+        proposals: list[EvolutionProposal] = []
+
+        for recommendation in recommendations["recommendations"]:
+            if recommendation["action"] == "keep":
+                continue
+            target = targets[self._followup_domain(recommendation)]
+            proposal = EvolutionProposal(
+                target=target,
+                goal=self._followup_goal(recommendation),
+                rationale=self._followup_rationale(recommendation),
+                change_type="rework" if recommendation["action"] == "rollback_or_rework" else "improve",
+                risk="high" if recommendation["priority"] == "high" else "medium",
+                metadata={
+                    "operation": "followup_plan",
+                    "source_report_id": recommendation.get("report_id"),
+                    "source_transaction_id": recommendation.get("transaction_id"),
+                    "source_proposal_id": recommendation.get("metadata", {}).get("proposal_id"),
+                    "recommendation": recommendation,
+                    "auto_apply_allowed": False,
+                },
+            )
+            self.proposal_store.add(proposal)
+            proposals.append(proposal)
+
+        payload = {
+            "limit": limit,
+            "next_action": recommendations["next_action"],
+            "proposal_count": len(proposals),
+            "proposals": [proposal.to_dict() for proposal in proposals],
+            "recommendations": recommendations["recommendations"],
+        }
+        self.ledger.append(
+            transaction_id,
+            "followup-plan",
+            "proposed" if proposals else "skipped",
+            "Created follow-up proposals from evolution recommendations",
+            payload,
+        )
+        return {"transaction_id": transaction_id, **payload}
+
     def score_reports(self, limit: int = 20) -> dict[str, Any]:
         """Score recent evolution reports and recommend next actions."""
         return EvolutionScorer(self.report_store).score_recent(limit=limit)
+
+    def _followup_domain(self, recommendation: dict[str, Any]) -> EvolutionDomain:
+        if recommendation["action"] == "rollback_or_rework":
+            return EvolutionDomain.CODE
+        return EvolutionDomain.ARCHITECTURE
+
+    def _followup_goal(self, recommendation: dict[str, Any]) -> str:
+        report_id = recommendation.get("report_id") or "unknown report"
+        if recommendation["action"] == "rollback_or_rework":
+            return f"Rework failed evolution from {report_id} before any further application"
+        return f"Plan a follow-up iteration for evolution report {report_id}"
+
+    def _followup_rationale(self, recommendation: dict[str, Any]) -> str:
+        reasons = recommendation.get("metadata", {}).get("reasons", [])
+        reason_text = "; ".join(reasons) if reasons else recommendation["reason"]
+        return f"{recommendation['reason']} Evidence: {reason_text}"
 
     def status(self, limit: int = 20) -> dict[str, Any]:
         git_status = self.git.status().to_dict()

@@ -39,7 +39,7 @@ class EvolutionRecommender:
                         reason="Evolution scored high and validation passed.",
                         transaction_id=item["transaction_id"],
                         report_id=item["report_id"],
-                        metadata={"score": item["score"], "reasons": item["reasons"]},
+                        metadata={"score": item["score"], "reasons": item["reasons"], **item.get("metadata", {})},
                     )
                 )
             elif item["recommendation"] == "iterate":
@@ -50,7 +50,7 @@ class EvolutionRecommender:
                         reason="Evolution is acceptable but should be improved in a follow-up proposal.",
                         transaction_id=item["transaction_id"],
                         report_id=item["report_id"],
-                        metadata={"score": item["score"], "reasons": item["reasons"]},
+                        metadata={"score": item["score"], "reasons": item["reasons"], **item.get("metadata", {})},
                     )
                 )
             else:
@@ -61,7 +61,7 @@ class EvolutionRecommender:
                         reason="Evolution failed or scored too low; rework before further application.",
                         transaction_id=item["transaction_id"],
                         report_id=item["report_id"],
-                        metadata={"score": item["score"], "reasons": item["reasons"]},
+                        metadata={"score": item["score"], "reasons": item["reasons"], **item.get("metadata", {})},
                     )
                 )
 

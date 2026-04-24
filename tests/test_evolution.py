@@ -511,3 +511,64 @@ def test_pipeline_recommends_next_actions(tmp_path):
 
     assert result["next_action"] == "preserve_and_monitor"
     assert result["recommendations"][0]["action"] == "keep"
+
+
+def test_pipeline_creates_followup_proposals_from_recommendations(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append(
+        "tx-pass",
+        "proposal_apply",
+        "passed",
+        "ok",
+        {"proposal_id": "proposal-pass", "validation": {"results": [{"passed": True}]}},
+    )
+    failed_report = pipeline.report_store.append(
+        "tx-fail",
+        "proposal_apply",
+        "failed",
+        "rolled back",
+        {"proposal_id": "proposal-fail", "validation": {"results": [{"passed": False}]}},
+    )
+
+    result = pipeline.create_followup_proposals()
+
+    assert result["proposal_count"] == 1
+    proposal = result["proposals"][0]
+    assert proposal["target"]["domain"] == EvolutionDomain.CODE.value
+    assert proposal["risk"] == "high"
+    assert proposal["metadata"]["operation"] == "followup_plan"
+    assert proposal["metadata"]["source_report_id"] == failed_report.report_id
+    assert proposal["metadata"]["source_proposal_id"] == "proposal-fail"
+    assert proposal["metadata"]["auto_apply_allowed"] is False
+    assert pipeline.proposal_store.summarize()["proposal_count"] == 1
+
+
+def test_pipeline_skips_followup_when_recommendations_are_keep(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append(
+        "tx-pass",
+        "proposal_apply",
+        "passed",
+        "ok",
+        {"proposal_id": "proposal-pass", "validation": {"results": [{"passed": True}, {"passed": True}]}},
+    )
+
+    result = pipeline.create_followup_proposals()
+
+    assert result["proposal_count"] == 0
+    assert pipeline.proposal_store.summarize()["proposal_count"] == 0
+    assert pipeline.ledger.summarize()["latest_status"] == "skipped"
