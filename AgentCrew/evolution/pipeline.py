@@ -1,6 +1,7 @@
 ﻿"""Self-evolution pipeline orchestration."""
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -217,6 +218,64 @@ class EvolutionPipeline:
             "assets": self.assets_summary(),
             "reports": self.report_store.summarize(),
         }
+
+    def evolution_snapshot(self) -> dict[str, Any]:
+        """Create a deterministic snapshot of local self-evolution state."""
+        transaction_id = self.ledger.new_transaction_id("snapshot")
+        protected_paths = self.protected_evolution_paths()
+        path_states = [self._snapshot_path_state(path) for path in protected_paths]
+        fingerprint_source = "\n".join(
+            f"{item['path']}:{item['exists']}:{item['sha256']}" for item in path_states
+        )
+        fingerprint = hashlib.sha256(fingerprint_source.encode("utf-8")).hexdigest()
+        payload = {
+            "fingerprint": fingerprint,
+            "protected_paths": protected_paths,
+            "path_states": path_states,
+            "assets": self.assets_summary(),
+            "proposals": self.proposal_store.summarize(),
+            "reports": self.report_store.summarize(),
+        }
+        self.ledger.append(
+            transaction_id,
+            "snapshot",
+            "recorded",
+            "Recorded local self-evolution state snapshot",
+            payload,
+        )
+        return {"transaction_id": transaction_id, **payload}
+
+    def _snapshot_path_state(self, display_path: str) -> dict[str, Any]:
+        path = self.workspace / display_path
+        if path.is_file():
+            return {
+                "path": display_path,
+                "exists": True,
+                "kind": "file",
+                "sha256": self._file_sha256(path),
+            }
+        if path.is_dir():
+            digest = hashlib.sha256()
+            file_count = 0
+            for child in sorted(item for item in path.rglob("*") if item.is_file()):
+                file_count += 1
+                digest.update(self._display_path(child).encode("utf-8"))
+                digest.update(self._file_sha256(child).encode("utf-8"))
+            return {
+                "path": display_path,
+                "exists": True,
+                "kind": "directory",
+                "sha256": digest.hexdigest(),
+                "file_count": file_count,
+            }
+        return {"path": display_path, "exists": False, "kind": "missing", "sha256": None}
+
+    def _file_sha256(self, path: Path) -> str:
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
 
     def run_validation_cycle(self, dry_run: bool = True) -> dict[str, Any]:
         transaction_id = self.ledger.new_transaction_id()

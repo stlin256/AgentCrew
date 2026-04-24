@@ -200,6 +200,20 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_snapshot(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.evolution_snapshot()
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Fingerprint: {payload['fingerprint']}")
+        print(f"Protected paths: {len(payload['protected_paths'])}")
+        for item in payload["path_states"]:
+            print(f"- {item['path']} [{item['kind']}] {item['sha256'] or 'missing'}")
+    return 0
+
+
 def cmd_evolve_prompt_build(args: argparse.Namespace) -> int:
     assembler = PromptAssembler(base_dir=args.assets_dir)
     variables = {}
@@ -595,6 +609,14 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_status_parser.add_argument("--limit", type=int, default=20, help="Number of recent ledger events to show.")
     _add_json_flag(evolve_status_parser)
     evolve_status_parser.set_defaults(func=cmd_evolve_status)
+
+    evolve_snapshot_parser = evolve_subcommands.add_parser(
+        "snapshot",
+        help="Record a fingerprinted snapshot of protected self-evolution state.",
+    )
+    evolve_snapshot_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_snapshot_parser)
+    evolve_snapshot_parser.set_defaults(func=cmd_evolve_snapshot)
 
 
 

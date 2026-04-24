@@ -676,3 +676,25 @@ def test_autonomous_loop_blocks_followups_when_validation_fails(tmp_path):
     assert result["validation"]["passed"] is False
     assert result["followup"]["blocked_reason"] == "validation_failed"
     assert pipeline.proposal_store.summarize()["proposal_count"] == 0
+
+
+def test_evolution_snapshot_fingerprints_protected_state(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "data" / "evolution" / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "data" / "evolution" / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "data" / "evolution" / "prompts.json"),
+        role_registry=RoleRegistry(tmp_path / "data" / "evolution" / "roles.json"),
+        report_store=EvolutionReportStore(tmp_path / "data" / "evolution" / "reports.jsonl"),
+    )
+    pipeline.seed_assets()
+
+    first = pipeline.evolution_snapshot()
+    pipeline.update_prompt_asset("role.developer", "Changed prompt.")
+    second = pipeline.evolution_snapshot()
+
+    assert first["fingerprint"] != second["fingerprint"]
+    assert any(item["path"] == "data/evolution/prompts.json" for item in second["path_states"])
+    assert pipeline.ledger.summarize()["latest_status"] == "recorded"

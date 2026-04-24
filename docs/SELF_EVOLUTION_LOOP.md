@@ -325,3 +325,15 @@ The loop validates the workspace, scores recent `proposal_apply` reports, produc
 If validation fails, the loop records the blocked iteration and skips follow-up proposal generation. The command is therefore safe for scheduled automation: it observes and plans, but it does not approve or apply mutations.
 
 Each loop report includes a compact summary with validation status, scored report count, next action, created follow-up proposal count, and duplicate skip count. This makes long-running loops auditable from `AgentCrew evolve reports` without parsing the full JSON payload.
+
+
+## Evolution State Snapshots
+
+Before upstream synchronization or larger self-modification runs, record a fingerprinted snapshot of protected evolution state:
+
+```bash
+AgentCrew evolve snapshot
+AgentCrew evolve snapshot --json
+```
+
+The snapshot hashes protected evolution files and directories, records current assets, proposals, and reports, and appends a ledger event. Comparing snapshot fingerprints before and after an upstream merge helps detect whether local self-evolution state was preserved or unexpectedly changed.
