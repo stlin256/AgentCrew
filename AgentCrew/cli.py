@@ -305,7 +305,7 @@ def cmd_evolve_prompt_propose(args: argparse.Namespace) -> int:
 
 def cmd_evolve_apply(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
-    payload = pipeline.apply_proposal(args.proposal_id)
+    payload = pipeline.apply_proposal(args.proposal_id, validate=not args.no_validate)
     if args.json:
         _print_json(payload)
     else:
@@ -580,6 +580,7 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_apply_parser = evolve_subcommands.add_parser("apply", help="Apply an approved proposal with a registered applicator.")
     evolve_apply_parser.add_argument("proposal_id", help="Approved proposal id.")
     evolve_apply_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_apply_parser.add_argument("--no-validate", action="store_true", help="Skip validation gate after applying the proposal.")
     _add_json_flag(evolve_apply_parser)
     evolve_apply_parser.set_defaults(func=cmd_evolve_apply)
 

@@ -235,3 +235,15 @@ AgentCrew evolve apply proposal-abc123
 ```
 
 This extends proposal application beyond prompts while preserving the same approval requirement and ledger audit trail.
+
+
+## Transactional Apply and Rollback
+
+`evolve apply` now snapshots evolution asset files before mutating them. After the proposal is applied, the validation gate runs. If validation fails, AgentCrew restores the asset snapshots, returns the proposal to `approved`, and records a rollback event in the ledger.
+
+```bash
+AgentCrew evolve apply proposal-abc123
+AgentCrew evolve apply proposal-abc123 --no-validate
+```
+
+Use `--no-validate` only for explicitly controlled situations; the default is to validate and roll back on failure.

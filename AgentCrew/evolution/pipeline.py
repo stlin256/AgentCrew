@@ -183,6 +183,77 @@ class EvolutionPipeline:
         return {"transaction_id": transaction_id, **payload}
 
 
+
+    def _asset_paths(self) -> list[Path]:
+        return [
+            self.prompt_registry.path,
+            self.role_registry.path,
+            self.memory_policy_registry.path,
+            self.proposal_store.path,
+        ]
+
+    def _snapshot_asset_files(self) -> dict[str, str | None]:
+        snapshots = {}
+        for path in self._asset_paths():
+            snapshots[str(path)] = path.read_text(encoding="utf-8") if path.exists() else None
+        return snapshots
+
+    def _restore_asset_files(self, snapshots: dict[str, str | None]) -> None:
+        for raw_path, content in snapshots.items():
+            path = Path(raw_path)
+            if content is None:
+                if path.exists():
+                    path.unlink()
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+
+    def _validate_or_rollback(
+        self,
+        transaction_id: str,
+        result: dict[str, Any],
+        snapshots: dict[str, str | None],
+        proposal_id: str,
+        validate: bool,
+    ) -> dict[str, Any]:
+        if not validate:
+            result["validation"] = {"skipped": True}
+            return result
+
+        validation = self.validator.run_summary()
+        result["validation"] = validation
+        if validation["passed"]:
+            self.ledger.append(
+                transaction_id,
+                "validate",
+                "passed",
+                f"Validated applied proposal {proposal_id}",
+                validation,
+            )
+            return result
+
+        self._restore_asset_files(snapshots)
+        self.proposal_store.update_status(
+            proposal_id,
+            ProposalStatus.APPROVED,
+            metadata={"rollback_transaction_id": transaction_id, "rollback_reason": "validation_failed"},
+        )
+        payload = {"proposal_id": proposal_id, "validation": validation}
+        self.ledger.append(
+            transaction_id,
+            "rollback",
+            "failed",
+            f"Rolled back proposal {proposal_id} after validation failure",
+            payload,
+        )
+        return {
+            "transaction_id": transaction_id,
+            "status": "failed",
+            "proposal_id": proposal_id,
+            "rolled_back": True,
+            "validation": validation,
+        }
+
     def propose_prompt_update(
         self,
         prompt_id: str,
@@ -281,7 +352,7 @@ class EvolutionPipeline:
         self.ledger.append(transaction_id, "plan", "proposed", f"Created memory policy update proposal for {policy_id}", payload)
         return {"transaction_id": transaction_id, **payload}
 
-    def apply_proposal(self, proposal_id: str) -> dict[str, Any]:
+    def apply_proposal(self, proposal_id: str, validate: bool = True) -> dict[str, Any]:
         """Apply an approved proposal when it contains a supported operation."""
         proposal = self.proposal_store.get(proposal_id)
         if proposal is None:
@@ -290,15 +361,17 @@ class EvolutionPipeline:
             raise ValueError(f"Proposal must be approved before apply: {proposal.status.value}")
 
         operation = proposal.metadata.get("operation")
+        snapshots = self._snapshot_asset_files()
         if operation == "prompt_update":
-            return self.update_prompt_asset(
+            result = self.update_prompt_asset(
                 proposal.metadata["prompt_id"],
                 proposal.metadata["template"],
                 rationale=proposal.rationale,
                 proposal_id=proposal.proposal_id,
             )
+            return self._validate_or_rollback(result["transaction_id"], result, snapshots, proposal_id, validate)
         if operation == "role_update":
-            return self.update_role_asset(
+            result = self.update_role_asset(
                 proposal.metadata["role_id"],
                 responsibilities=proposal.metadata.get("responsibilities"),
                 capabilities=proposal.metadata.get("capabilities"),
@@ -306,8 +379,9 @@ class EvolutionPipeline:
                 rationale=proposal.rationale,
                 proposal_id=proposal.proposal_id,
             )
+            return self._validate_or_rollback(result["transaction_id"], result, snapshots, proposal_id, validate)
         if operation == "memory_policy_update":
-            return self.update_memory_policy_asset(
+            result = self.update_memory_policy_asset(
                 proposal.metadata["policy_id"],
                 retention_days=proposal.metadata.get("retention_days"),
                 summarize_after_messages=proposal.metadata.get("summarize_after_messages"),
@@ -316,6 +390,7 @@ class EvolutionPipeline:
                 rationale=proposal.rationale,
                 proposal_id=proposal.proposal_id,
             )
+            return self._validate_or_rollback(result["transaction_id"], result, snapshots, proposal_id, validate)
 
         transaction_id = self.ledger.new_transaction_id("apply")
         payload = {"proposal": proposal.to_dict(), "operation": operation}

@@ -20,6 +20,11 @@ class PassingValidator:
         return {"passed": True, "results": [{"name": "fake", "passed": True}]}
 
 
+class FailingValidator:
+    def run_summary(self):
+        return {"passed": False, "results": [{"name": "fake", "passed": False, "returncode": 1}]}
+
+
 class CleanGit:
     def status(self):
         class Status:
@@ -350,3 +355,56 @@ def test_pipeline_applies_role_and_memory_update_proposals(tmp_path):
     assert memory_result["memory_policy"]["retention_days"] == 90
     assert pipeline.proposal_store.get(role_proposal).status.value == "applied"
     assert pipeline.proposal_store.get(memory_proposal).status.value == "applied"
+
+
+def test_apply_proposal_rolls_back_on_validation_failure(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=FailingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+    )
+    pipeline.seed_assets()
+    original = pipeline.prompt_registry.get("role.developer").template
+    proposal_id = pipeline.propose_prompt_update(
+        "role.developer",
+        "This should roll back.",
+        goal="Test rollback",
+        risk="low",
+    )["proposal"]["proposal_id"]
+    pipeline.set_proposal_status(proposal_id, "approved")
+
+    result = pipeline.apply_proposal(proposal_id)
+
+    assert result["status"] == "failed"
+    assert result["rolled_back"] is True
+    assert pipeline.prompt_registry.get("role.developer").template == original
+    assert pipeline.proposal_store.get(proposal_id).status.value == "approved"
+    assert pipeline.ledger.summarize()["latest_status"] == "failed"
+
+
+def test_apply_proposal_can_skip_validation(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=FailingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+    )
+    pipeline.seed_assets()
+    proposal_id = pipeline.propose_prompt_update(
+        "role.developer",
+        "This skips validation.",
+        goal="Test skip validation",
+        risk="low",
+    )["proposal"]["proposal_id"]
+    pipeline.set_proposal_status(proposal_id, "approved")
+
+    result = pipeline.apply_proposal(proposal_id, validate=False)
+
+    assert result["validation"] == {"skipped": True}
+    assert pipeline.prompt_registry.get("role.developer").template == "This skips validation."
+    assert pipeline.proposal_store.get(proposal_id).status.value == "applied"
