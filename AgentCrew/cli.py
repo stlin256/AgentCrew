@@ -281,6 +281,18 @@ def cmd_evolve_memory_propose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_reports(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.report_store.summarize(limit=args.limit)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Reports: {payload['report_count']} ({payload['report_path']})")
+        for report in payload["reports"]:
+            print(f"- {report['report_id']} [{report['status']}] {report['summary']}")
+    return 0
+
+
 def cmd_evolve_prompt_propose(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     template = args.template
@@ -540,6 +552,13 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_prompt_build_parser.set_defaults(func=cmd_evolve_prompt_build)
 
 
+
+
+    evolve_reports_parser = evolve_subcommands.add_parser("reports", help="List self-evolution outcome reports.")
+    evolve_reports_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_reports_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to show.")
+    _add_json_flag(evolve_reports_parser)
+    evolve_reports_parser.set_defaults(func=cmd_evolve_reports)
 
     evolve_role_propose_parser = evolve_subcommands.add_parser("role-propose", help="Create an applicable role update proposal.")
     evolve_role_propose_parser.add_argument("role_id", help="Role id, e.g. developer.")

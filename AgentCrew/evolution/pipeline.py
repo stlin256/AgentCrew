@@ -6,6 +6,7 @@ from typing import Any
 
 from .git_ops import GitWorkspace
 from .ledger import EvolutionLedger
+from .reporting import EvolutionReportStore
 from .validator import ValidationGate
 from .assets import MemoryPolicyRegistry, PromptRegistry, RoleRegistry
 from .domains import (
@@ -31,6 +32,7 @@ class EvolutionPipeline:
         prompt_registry: PromptRegistry | None = None,
         role_registry: RoleRegistry | None = None,
         memory_policy_registry: MemoryPolicyRegistry | None = None,
+        report_store: EvolutionReportStore | None = None,
     ):
         self.workspace = Path(workspace)
         self.ledger = ledger or EvolutionLedger(self.workspace / "data" / "evolution" / "ledger.jsonl")
@@ -40,6 +42,7 @@ class EvolutionPipeline:
         self.prompt_registry = prompt_registry or PromptRegistry(self.workspace / "data" / "evolution" / "prompts.json")
         self.role_registry = role_registry or RoleRegistry(self.workspace / "data" / "evolution" / "roles.json")
         self.memory_policy_registry = memory_policy_registry or MemoryPolicyRegistry(self.workspace / "data" / "evolution" / "memory_policies.json")
+        self.report_store = report_store or EvolutionReportStore(self.workspace / "data" / "evolution" / "reports.jsonl")
 
     def status(self, limit: int = 20) -> dict[str, Any]:
         git_status = self.git.status().to_dict()
@@ -52,6 +55,7 @@ class EvolutionPipeline:
             "targets": [target.to_dict() for target in built_in_targets()],
             "policies": {domain.value: policy.to_dict() for domain, policy in default_policies().items()},
             "assets": self.assets_summary(),
+            "reports": self.report_store.summarize(),
         }
 
     def run_validation_cycle(self, dry_run: bool = True) -> dict[str, Any]:
@@ -190,6 +194,7 @@ class EvolutionPipeline:
             self.role_registry.path,
             self.memory_policy_registry.path,
             self.proposal_store.path,
+            self.report_store.path,
         ]
 
     def _snapshot_asset_files(self) -> dict[str, str | None]:
@@ -230,6 +235,14 @@ class EvolutionPipeline:
                 f"Validated applied proposal {proposal_id}",
                 validation,
             )
+            report = self.report_store.append(
+                transaction_id,
+                "proposal_apply",
+                "passed",
+                f"Applied and validated proposal {proposal_id}",
+                {"proposal_id": proposal_id, "validation": validation},
+            )
+            result["report"] = report.to_dict()
             return result
 
         self._restore_asset_files(snapshots)
@@ -246,12 +259,20 @@ class EvolutionPipeline:
             f"Rolled back proposal {proposal_id} after validation failure",
             payload,
         )
+        report = self.report_store.append(
+            transaction_id,
+            "proposal_apply",
+            "failed",
+            f"Rolled back proposal {proposal_id} after validation failure",
+            payload,
+        )
         return {
             "transaction_id": transaction_id,
             "status": "failed",
             "proposal_id": proposal_id,
             "rolled_back": True,
             "validation": validation,
+            "report": report.to_dict(),
         }
 
     def propose_prompt_update(
@@ -450,6 +471,7 @@ class EvolutionPipeline:
             "role_count": len(roles),
             "memory_policy_count": len(memory_policies),
             "assets": self.assets_summary(),
+            "reports": self.report_store.summarize(),
         }
         self.ledger.append(transaction_id, "assets", "seeded", "Seeded versioned evolution assets", payload)
         return {"transaction_id": transaction_id, **payload}
@@ -509,6 +531,7 @@ class EvolutionPipeline:
         asset_paths = [
             self.ledger.path,
             self.proposal_store.path,
+            self.report_store.path,
             self.prompt_registry.path,
             self.role_registry.path,
             self.memory_policy_registry.path,

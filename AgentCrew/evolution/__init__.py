@@ -21,9 +21,12 @@ from .git_ops import GitWorkspace, GitWorkspaceStatus
 from .ledger import EvolutionEvent, EvolutionLedger
 from .pipeline import EvolutionPipeline
 from .prompting import PromptAssembler
+from .reporting import EvolutionReport, EvolutionReportStore
 from .validator import ValidationGate, ValidationResult
 
 __all__ = [
+    "EvolutionReport",
+    "EvolutionReportStore",
     "PromptAssembler",
     "MemoryPolicyProfile",
     "MemoryPolicyRegistry",

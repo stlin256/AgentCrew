@@ -247,3 +247,15 @@ AgentCrew evolve apply proposal-abc123 --no-validate
 ```
 
 Use `--no-validate` only for explicitly controlled situations; the default is to validate and roll back on failure.
+
+
+## Evolution Reports
+
+Successful and failed proposal applications now write automation-friendly reports to `data/evolution/reports.jsonl`.
+
+```bash
+AgentCrew evolve reports
+AgentCrew evolve reports --json
+```
+
+Reports summarize apply outcomes, validation results, rollback status, and proposal ids so future scoring or autonomous decision logic can reason over past evolution attempts.

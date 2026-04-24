@@ -6,6 +6,7 @@ from AgentCrew.evolution import (
     EvolutionDomain,
     EvolutionLedger,
     EvolutionPipeline,
+    EvolutionReportStore,
     MemoryPolicyRegistry,
     PromptAssembler,
     PromptRegistry,
@@ -408,3 +409,30 @@ def test_apply_proposal_can_skip_validation(tmp_path):
     assert result["validation"] == {"skipped": True}
     assert pipeline.prompt_registry.get("role.developer").template == "This skips validation."
     assert pipeline.proposal_store.get(proposal_id).status.value == "applied"
+
+
+def test_apply_proposal_writes_success_report(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.seed_assets()
+    proposal_id = pipeline.propose_prompt_update(
+        "role.developer",
+        "Report success.",
+        goal="Test reports",
+        risk="low",
+    )["proposal"]["proposal_id"]
+    pipeline.set_proposal_status(proposal_id, "approved")
+
+    result = pipeline.apply_proposal(proposal_id)
+
+    assert result["report"]["status"] == "passed"
+    reports = pipeline.report_store.summarize()
+    assert reports["report_count"] == 1
+    assert reports["statuses"]["passed"] == 1
