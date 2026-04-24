@@ -12,7 +12,8 @@ from AgentCrew import (
     MessageType,
     AgentTeam,
 )
-from AgentCrew.agents import Agent, AGENT_ROLES
+from AgentCrew.agents import Agent, AGENT_ROLES, load_role_assets
+from AgentCrew.evolution import RoleRegistry
 
 
 class TestAgents:
@@ -154,3 +155,27 @@ class TestCommunication:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+
+def test_team_uses_versioned_role_assets(tmp_path):
+    registry = RoleRegistry(tmp_path / "roles.json")
+    registry.seed()
+    registry.update_role(
+        "developer",
+        responsibilities=["ship safe code"],
+        capabilities=["runtime asset loading"],
+        rationale="test runtime role assets",
+    )
+    role_assets = load_role_assets(str(tmp_path / "roles.json"))
+    config = {
+        "name": "Asset Team",
+        "members": [{"role": "developer", "name": "Dev-Asset", "active": True}],
+    }
+
+    team = AgentTeam("asset_team", config, role_assets=role_assets)
+    agent = team.get_agent("Dev-Asset")
+
+    assert agent.role_info["version"] == 2
+    assert agent.role_info["responsibilities"] == ["ship safe code"]
+    assert agent.get_status()["role_title"] == "Developer"

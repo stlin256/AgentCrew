@@ -6,6 +6,12 @@ import os
 from datetime import datetime
 from typing import Dict, List, Optional
 
+try:
+    from AgentCrew.evolution.assets import RoleProfile, RoleRegistry
+except Exception:  # pragma: no cover - keeps legacy direct script usage working.
+    RoleProfile = None
+    RoleRegistry = None
+
 # 代理角色定义
 AGENT_ROLES = {
     "pm": {
@@ -54,13 +60,42 @@ DEFAULT_TEAMS = {
     }
 }
 
+
+def role_profile_to_info(profile) -> Dict:
+    """Convert a versioned RoleProfile into runtime role metadata."""
+    return {
+        "name": profile.name,
+        "title": profile.title,
+        "description": profile.description,
+        "prompt_id": profile.prompt_id,
+        "version": profile.version,
+        "responsibilities": list(profile.responsibilities),
+        "capabilities": list(profile.capabilities),
+        "constraints": list(profile.constraints),
+        "metadata": dict(profile.metadata),
+    }
+
+
+def load_role_assets(role_registry_path: str = "data/evolution/roles.json") -> Dict[str, Dict]:
+    """Load versioned role assets as runtime metadata, falling back to legacy constants."""
+    if RoleRegistry is None:
+        return dict(AGENT_ROLES)
+    try:
+        registry = RoleRegistry(role_registry_path)
+        roles = {profile.role_id: role_profile_to_info(profile) for profile in registry.load()}
+    except Exception:
+        return dict(AGENT_ROLES)
+    merged = dict(AGENT_ROLES)
+    merged.update(roles)
+    return merged
+
 class Agent:
     """代理基类"""
     
-    def __init__(self, role: str, name: str):
+    def __init__(self, role: str, name: str, role_info: Dict = None):
         self.role = role
         self.name = name
-        self.role_info = AGENT_ROLES.get(role, {})
+        self.role_info = role_info or AGENT_ROLES.get(role, {})
         self.tasks = []
         self.completed_tasks = []
     
@@ -92,15 +127,16 @@ class Agent:
 class AgentTeam:
     """代理团队"""
     
-    def __init__(self, team_id: str, config: Dict):
+    def __init__(self, team_id: str, config: Dict, role_assets: Dict[str, Dict] = None):
         self.team_id = team_id
         self.name = config.get("name", "Unnamed Team")
+        self.role_assets = role_assets or load_role_assets(config.get("role_registry_path", "data/evolution/roles.json"))
         self.agents = {}
         
         # 初始化代理
         for member in config.get("members", []):
             if member.get("active", False):
-                agent = Agent(member["role"], member["name"])
+                agent = Agent(member["role"], member["name"], self.role_assets.get(member["role"]))
                 self.agents[member["name"]] = agent
     
     def get_agent(self, name: str) -> Optional[Agent]:
@@ -121,7 +157,7 @@ class AgentTeam:
         }
 
 
-def load_teams(config_path: str = "data/agent_teams.json") -> Dict[str, AgentTeam]:
+def load_teams(config_path: str = "data/agent_teams.json", role_registry_path: str = "data/evolution/roles.json") -> Dict[str, AgentTeam]:
     """加载团队配置"""
     teams = {}
     
@@ -131,14 +167,14 @@ def load_teams(config_path: str = "data/agent_teams.json") -> Dict[str, AgentTea
             with open(config_path, 'r') as f:
                 data = json.load(f)
                 for team_id, config in data.get("teams", {}).items():
-                    teams[team_id] = AgentTeam(team_id, config)
+                    teams[team_id] = AgentTeam(team_id, config, load_role_assets(config.get("role_registry_path", role_registry_path)))
         except Exception as e:
             print(f"Error loading teams: {e}")
     
     # 添加默认团队
     for team_id, config in DEFAULT_TEAMS.items():
         if team_id not in teams:
-            teams[team_id] = AgentTeam(team_id, config)
+            teams[team_id] = AgentTeam(team_id, config, load_role_assets(role_registry_path))
     
     return teams
 

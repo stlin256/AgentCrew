@@ -9,7 +9,7 @@ from . import __version__
 from .agents import load_teams
 from .communication import MessageType, get_communication
 from .executor import TaskStatus, get_executor
-from .evolution import EvolutionPipeline
+from .evolution import EvolutionPipeline, PromptAssembler
 
 
 def _print_json(data: Any) -> None:
@@ -196,6 +196,26 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
         print(f"Recent events: {ledger['event_count']}")
         if ledger.get("latest_transaction_id"):
             print(f"Latest: {ledger['latest_transaction_id']} ({ledger['latest_status']})")
+    return 0
+
+
+def cmd_evolve_prompt_build(args: argparse.Namespace) -> int:
+    assembler = PromptAssembler(base_dir=args.assets_dir)
+    variables = {}
+    for item in args.var or []:
+        key, _, value = item.partition("=")
+        if key:
+            variables[key] = value
+    payload = assembler.assemble_role_prompt(
+        args.role_id,
+        variables=variables,
+        include_system=not args.no_system,
+        memory_policy_id=args.memory_policy,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        print(payload["content"])
     return 0
 
 
@@ -424,6 +444,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 
+
+
+    evolve_prompt_build_parser = evolve_subcommands.add_parser("prompt-build", help="Assemble a runtime role prompt from versioned assets.")
+    evolve_prompt_build_parser.add_argument("role_id", help="Role id, e.g. developer or qa.")
+    evolve_prompt_build_parser.add_argument("--assets-dir", default="data/evolution", help="Directory containing prompts/roles/memory policy JSON assets.")
+    evolve_prompt_build_parser.add_argument("--memory-policy", default="memory.default", help="Memory policy id to include.")
+    evolve_prompt_build_parser.add_argument("--no-system", action="store_true", help="Omit the system prompt section.")
+    evolve_prompt_build_parser.add_argument("--var", action="append", help="Template variable in key=value form. Repeat for multiple values.")
+    _add_json_flag(evolve_prompt_build_parser)
+    evolve_prompt_build_parser.set_defaults(func=cmd_evolve_prompt_build)
 
     evolve_memory_update_parser = evolve_subcommands.add_parser("memory-update", help="Update a versioned memory policy asset.")
     evolve_memory_update_parser.add_argument("policy_id", help="Memory policy id, e.g. memory.default.")

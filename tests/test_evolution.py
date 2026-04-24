@@ -6,6 +6,7 @@ from AgentCrew.evolution import (
     EvolutionLedger,
     EvolutionPipeline,
     MemoryPolicyRegistry,
+    PromptAssembler,
     PromptRegistry,
     ProposalStore,
     RoleRegistry,
@@ -226,3 +227,24 @@ def test_pipeline_updates_memory_policy_assets(tmp_path):
     assert policy["retention_days"] == 365
     assert "rollback lessons" in policy["rules"][0]
     assert ledger.summarize()["latest_status"] == "applied"
+
+
+def test_prompt_assembler_uses_versioned_assets(tmp_path):
+    prompt_registry = PromptRegistry(tmp_path / "prompts.json")
+    role_registry = RoleRegistry(tmp_path / "roles.json")
+    memory_registry = MemoryPolicyRegistry(tmp_path / "memory_policies.json")
+    prompt_registry.seed()
+    role_registry.seed()
+    memory_registry.seed()
+    prompt_registry.update_template("role.developer", "Implement {task} safely.", rationale="test render")
+
+    assembler = PromptAssembler(
+        prompt_registry=prompt_registry,
+        role_registry=role_registry,
+        memory_policy_registry=memory_registry,
+    )
+    payload = assembler.assemble_role_prompt("developer", variables={"task": "runtime prompts"})
+
+    assert payload["prompt_version"] == 2
+    assert "Implement runtime prompts safely." in payload["content"]
+    assert "Memory policy:" in payload["content"]

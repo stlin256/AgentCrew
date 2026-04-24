@@ -24,6 +24,7 @@ from .persistence import StateManager, JSONFileBackend, SQLiteBackend, get_state
 from .config import AgentCrewConfig, find_config_file, load_config
 from .evolution import (
     EvolutionDomain,
+    PromptAssembler,
     PromptRegistry,
     PromptTemplate,
     RoleProfile,
@@ -83,6 +84,7 @@ __all__ = [
     "AgentCrewPersistenceError",
     "AgentCrewCommunicationError",
     "EvolutionDomain",
+    "PromptAssembler",
     "PromptRegistry",
     "PromptTemplate",
     "RoleProfile",

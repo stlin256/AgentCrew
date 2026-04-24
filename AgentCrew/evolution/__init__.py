@@ -20,9 +20,11 @@ from .domains import (
 from .git_ops import GitWorkspace, GitWorkspaceStatus
 from .ledger import EvolutionEvent, EvolutionLedger
 from .pipeline import EvolutionPipeline
+from .prompting import PromptAssembler
 from .validator import ValidationGate, ValidationResult
 
 __all__ = [
+    "PromptAssembler",
     "MemoryPolicyProfile",
     "MemoryPolicyRegistry",
     "PromptRegistry",

@@ -155,3 +155,15 @@ The default memory policy file is:
 ```text
 data/evolution/memory_policies.json
 ```
+
+
+## Runtime Asset Adoption
+
+Agent teams can now read versioned role assets, and prompts can be assembled from the current prompt, role, and memory policy registries.
+
+```bash
+AgentCrew evolve prompt-build developer --var task="runtime prompts"
+AgentCrew evolve prompt-build developer --json
+```
+
+This is the first bridge from stored self-evolution assets into runtime behavior: evolved role metadata can appear in `AgentTeam` status, and evolved prompt templates can be assembled for agents without editing source constants.
