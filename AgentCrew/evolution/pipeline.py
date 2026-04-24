@@ -93,6 +93,61 @@ class EvolutionPipeline:
 
 
 
+
+    def update_prompt_asset(
+        self,
+        prompt_id: str,
+        template: str,
+        rationale: str = "",
+        proposal_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a prompt asset version and record the mutation."""
+        transaction_id = self.ledger.new_transaction_id("prompt")
+        prompt = self.prompt_registry.update_template(
+            prompt_id,
+            template,
+            rationale=rationale,
+            metadata={"proposal_id": proposal_id} if proposal_id else None,
+        )
+        if proposal_id:
+            self.proposal_store.update_status(
+                proposal_id,
+                ProposalStatus.APPLIED,
+                metadata={"applied_transaction_id": transaction_id},
+            )
+        payload = {"prompt": prompt.to_dict(), "proposal_id": proposal_id, "rationale": rationale}
+        self.ledger.append(transaction_id, "prompt-update", "applied", f"Updated prompt {prompt_id}", payload)
+        return {"transaction_id": transaction_id, **payload}
+
+    def update_role_asset(
+        self,
+        role_id: str,
+        responsibilities: list[str] | None = None,
+        capabilities: list[str] | None = None,
+        constraints: list[str] | None = None,
+        rationale: str = "",
+        proposal_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Update a role asset version and record the mutation."""
+        transaction_id = self.ledger.new_transaction_id("role")
+        role = self.role_registry.update_role(
+            role_id,
+            responsibilities=responsibilities,
+            capabilities=capabilities,
+            constraints=constraints,
+            rationale=rationale,
+            metadata={"proposal_id": proposal_id} if proposal_id else None,
+        )
+        if proposal_id:
+            self.proposal_store.update_status(
+                proposal_id,
+                ProposalStatus.APPLIED,
+                metadata={"applied_transaction_id": transaction_id},
+            )
+        payload = {"role": role.to_dict(), "proposal_id": proposal_id, "rationale": rationale}
+        self.ledger.append(transaction_id, "role-update", "applied", f"Updated role {role_id}", payload)
+        return {"transaction_id": transaction_id, **payload}
+
     def proposals_summary(self) -> dict[str, Any]:
         """Return all stored evolution proposals grouped by status/domain."""
         return self.proposal_store.summarize()

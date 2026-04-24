@@ -78,6 +78,34 @@ class PromptRegistry:
         self.save(prompts)
         return prompts
 
+    def get(self, prompt_id: str) -> PromptTemplate | None:
+        for prompt in self.load():
+            if prompt.prompt_id == prompt_id:
+                return prompt
+        return None
+
+    def update_template(
+        self,
+        prompt_id: str,
+        template: str,
+        rationale: str = "",
+        metadata: dict[str, Any] | None = None,
+    ) -> PromptTemplate:
+        prompts = self.load()
+        for prompt in prompts:
+            if prompt.prompt_id != prompt_id:
+                continue
+            prompt.template = template
+            prompt.version += 1
+            prompt.updated_at = datetime.now(timezone.utc).isoformat()
+            if rationale:
+                prompt.metadata["last_evolution_rationale"] = rationale
+            if metadata:
+                prompt.metadata.update(metadata)
+            self.save(prompts)
+            return prompt
+        raise KeyError(f"Prompt not found: {prompt_id}")
+
     def summarize(self) -> dict[str, Any]:
         prompts = self.load()
         by_scope: dict[str, int] = {}
@@ -114,6 +142,41 @@ class RoleRegistry:
         roles = default_roles()
         self.save(roles)
         return roles
+
+    def get(self, role_id: str) -> RoleProfile | None:
+        for role in self.load():
+            if role.role_id == role_id:
+                return role
+        return None
+
+    def update_role(
+        self,
+        role_id: str,
+        responsibilities: list[str] | None = None,
+        capabilities: list[str] | None = None,
+        constraints: list[str] | None = None,
+        rationale: str = "",
+        metadata: dict[str, Any] | None = None,
+    ) -> RoleProfile:
+        roles = self.load()
+        for role in roles:
+            if role.role_id != role_id:
+                continue
+            if responsibilities is not None:
+                role.responsibilities = responsibilities
+            if capabilities is not None:
+                role.capabilities = capabilities
+            if constraints is not None:
+                role.constraints = constraints
+            role.version += 1
+            role.updated_at = datetime.now(timezone.utc).isoformat()
+            if rationale:
+                role.metadata["last_evolution_rationale"] = rationale
+            if metadata:
+                role.metadata.update(metadata)
+            self.save(roles)
+            return role
+        raise KeyError(f"Role not found: {role_id}")
 
     def summarize(self) -> dict[str, Any]:
         roles = self.load()

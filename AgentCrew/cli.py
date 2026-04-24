@@ -199,6 +199,45 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_prompt_update(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    template = args.template
+    if args.template_file:
+        template = open(args.template_file, "r", encoding="utf-8").read()
+    payload = pipeline.update_prompt_asset(
+        args.prompt_id,
+        template,
+        rationale=args.rationale or "",
+        proposal_id=args.proposal_id,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        prompt = payload["prompt"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Prompt: {prompt['prompt_id']} v{prompt['version']}")
+    return 0
+
+
+def cmd_evolve_role_update(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.update_role_asset(
+        args.role_id,
+        responsibilities=args.responsibility,
+        capabilities=args.capability,
+        constraints=args.constraint,
+        rationale=args.rationale or "",
+        proposal_id=args.proposal_id,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        role = payload["role"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Role: {role['role_id']} v{role['version']}")
+    return 0
+
+
 def cmd_evolve_proposals(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.proposals_summary()
@@ -363,6 +402,28 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 
+
+
+    evolve_prompt_update_parser = evolve_subcommands.add_parser("prompt-update", help="Update a versioned prompt asset.")
+    evolve_prompt_update_parser.add_argument("prompt_id", help="Prompt id, e.g. system.agentcrew or role.developer.")
+    evolve_prompt_update_parser.add_argument("--template", default="", help="New prompt template text.")
+    evolve_prompt_update_parser.add_argument("--template-file", help="Read new prompt template from a UTF-8 file.")
+    evolve_prompt_update_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_prompt_update_parser.add_argument("--proposal-id", help="Approved proposal id tied to this update.")
+    evolve_prompt_update_parser.add_argument("--rationale", default="", help="Why this prompt evolved.")
+    _add_json_flag(evolve_prompt_update_parser)
+    evolve_prompt_update_parser.set_defaults(func=cmd_evolve_prompt_update)
+
+    evolve_role_update_parser = evolve_subcommands.add_parser("role-update", help="Update a versioned role asset.")
+    evolve_role_update_parser.add_argument("role_id", help="Role id, e.g. developer or qa.")
+    evolve_role_update_parser.add_argument("--responsibility", action="append", help="Replacement responsibility. Repeat for multiple values.")
+    evolve_role_update_parser.add_argument("--capability", action="append", help="Replacement capability. Repeat for multiple values.")
+    evolve_role_update_parser.add_argument("--constraint", action="append", help="Replacement constraint. Repeat for multiple values.")
+    evolve_role_update_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_role_update_parser.add_argument("--proposal-id", help="Approved proposal id tied to this update.")
+    evolve_role_update_parser.add_argument("--rationale", default="", help="Why this role evolved.")
+    _add_json_flag(evolve_role_update_parser)
+    evolve_role_update_parser.set_defaults(func=cmd_evolve_role_update)
 
     evolve_proposals_parser = evolve_subcommands.add_parser("proposals", help="List stored self-evolution proposals.")
     evolve_proposals_parser.add_argument("--workspace", default=".", help="Workspace root.")

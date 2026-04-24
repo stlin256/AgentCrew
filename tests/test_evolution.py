@@ -168,3 +168,33 @@ def test_pipeline_updates_proposal_status(tmp_path):
     assert store.get(proposal_id).status.value == "approved"
     assert store.summarize()["statuses"]["approved"] == 1
     assert ledger.summarize()["latest_status"] == "approved"
+
+
+def test_pipeline_updates_prompt_and_role_assets(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+        role_registry=RoleRegistry(tmp_path / "roles.json"),
+    )
+    pipeline.seed_assets()
+
+    prompt_result = pipeline.update_prompt_asset(
+        "role.developer",
+        "Implement safe changes with tests, docs, and rollback notes.",
+        rationale="increase safety emphasis",
+    )
+    role_result = pipeline.update_role_asset(
+        "developer",
+        responsibilities=["implement changes", "write tests", "document rollback notes"],
+        capabilities=["coding", "debugging", "safe refactoring"],
+        rationale="align developer role with self-evolution safety",
+    )
+
+    assert prompt_result["prompt"]["version"] == 2
+    assert role_result["role"]["version"] == 2
+    assert "rollback notes" in role_result["role"]["responsibilities"][-1]
+    assert ledger.summarize()["latest_status"] == "applied"

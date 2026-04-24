@@ -128,3 +128,15 @@ AgentCrew evolve reject proposal-def456 --reason "Conflicts with current archite
 ```
 
 Approval does not apply changes yet. It records intent in the proposal store and ledger so a later isolated worktree/apply step can promote only reviewed proposals.
+
+
+## Asset Mutation Flow
+
+Prompt and role assets can now evolve as versioned data before the runtime is wired to consume them directly. This lets AgentCrew safely trial system prompt and role changes without editing source code constants first.
+
+```bash
+AgentCrew evolve prompt-update role.developer --template "Implement safe changes with tests and rollback notes." --rationale "Increase self-evolution safety"
+AgentCrew evolve role-update developer --responsibility "implement changes" --responsibility "write tests" --responsibility "document rollback notes" --capability "safe refactoring"
+```
+
+If the update comes from an approved proposal, pass `--proposal-id`; the proposal is marked `applied` and linked to the mutation transaction.
