@@ -210,3 +210,16 @@ print(memory.get_memory_policy())
 ```
 
 This connects memory evolution assets to real retention behavior instead of only recording policy changes.
+
+
+## Approved Proposal Application
+
+Prompt updates can now move through a full proposal lifecycle: propose, approve, and apply. Application is limited to registered applicators; unsupported proposal operations are recorded as blocked instead of mutating anything.
+
+```bash
+AgentCrew evolve prompt-propose role.developer --goal "Improve developer safety" --template "Implement {task} with validation and rollback notes."
+AgentCrew evolve approve proposal-abc123 --reason "Reviewed prompt change"
+AgentCrew evolve apply proposal-abc123
+```
+
+When applied, the prompt asset version is incremented, the proposal is marked `applied`, and the ledger records the mutation transaction.

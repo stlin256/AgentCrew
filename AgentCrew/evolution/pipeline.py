@@ -182,6 +182,64 @@ class EvolutionPipeline:
         self.ledger.append(transaction_id, "memory-policy-update", "applied", f"Updated memory policy {policy_id}", payload)
         return {"transaction_id": transaction_id, **payload}
 
+
+    def propose_prompt_update(
+        self,
+        prompt_id: str,
+        template: str,
+        goal: str,
+        rationale: str = "",
+        risk: str = "medium",
+    ) -> dict[str, Any]:
+        """Create an applicable proposal for a concrete prompt asset mutation."""
+        transaction_id = self.ledger.new_transaction_id("plan")
+        target = next(target for target in built_in_targets() if target.domain == EvolutionDomain.PROMPTS)
+        prompt = self.prompt_registry.get(prompt_id)
+        proposal = EvolutionProposal(
+            target=target,
+            goal=goal,
+            rationale=rationale or f"Update prompt asset {prompt_id} through the governed proposal flow.",
+            risk=risk,
+            metadata={
+                "operation": "prompt_update",
+                "prompt_id": prompt_id,
+                "current_version": prompt.version if prompt else None,
+                "template": template,
+            },
+        )
+        self.proposal_store.add(proposal)
+        payload = {"proposal": proposal.to_dict()}
+        self.ledger.append(transaction_id, "plan", "proposed", f"Created prompt update proposal for {prompt_id}", payload)
+        return {"transaction_id": transaction_id, **payload}
+
+    def apply_proposal(self, proposal_id: str) -> dict[str, Any]:
+        """Apply an approved proposal when it contains a supported operation."""
+        proposal = self.proposal_store.get(proposal_id)
+        if proposal is None:
+            raise KeyError(f"Proposal not found: {proposal_id}")
+        if proposal.status != ProposalStatus.APPROVED:
+            raise ValueError(f"Proposal must be approved before apply: {proposal.status.value}")
+
+        operation = proposal.metadata.get("operation")
+        if operation == "prompt_update":
+            return self.update_prompt_asset(
+                proposal.metadata["prompt_id"],
+                proposal.metadata["template"],
+                rationale=proposal.rationale,
+                proposal_id=proposal.proposal_id,
+            )
+
+        transaction_id = self.ledger.new_transaction_id("apply")
+        payload = {"proposal": proposal.to_dict(), "operation": operation}
+        self.ledger.append(
+            transaction_id,
+            "apply",
+            "blocked",
+            f"No applicator registered for proposal operation: {operation}",
+            payload,
+        )
+        return {"transaction_id": transaction_id, "status": "blocked", **payload}
+
     def proposals_summary(self) -> dict[str, Any]:
         """Return all stored evolution proposals grouped by status/domain."""
         return self.proposal_store.summarize()

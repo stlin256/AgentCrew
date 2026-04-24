@@ -240,6 +240,42 @@ def cmd_evolve_memory_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_prompt_propose(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    template = args.template
+    if args.template_file:
+        template = open(args.template_file, "r", encoding="utf-8").read()
+    payload = pipeline.propose_prompt_update(
+        args.prompt_id,
+        template,
+        goal=args.goal,
+        rationale=args.rationale or "",
+        risk=args.risk,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        proposal = payload["proposal"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Proposal: {proposal['proposal_id']}")
+        print(f"Status: {proposal['status']}")
+    return 0
+
+
+def cmd_evolve_apply(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.apply_proposal(args.proposal_id)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        if "prompt" in payload:
+            print(f"Applied prompt: {payload['prompt']['prompt_id']} v{payload['prompt']['version']}")
+        else:
+            print(f"Status: {payload.get('status', 'applied')}")
+    return 0 if payload.get("status") != "blocked" else 1
+
+
 def cmd_evolve_prompt_update(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     template = args.template
@@ -461,6 +497,24 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_prompt_build_parser.add_argument("--var", action="append", help="Template variable in key=value form. Repeat for multiple values.")
     _add_json_flag(evolve_prompt_build_parser)
     evolve_prompt_build_parser.set_defaults(func=cmd_evolve_prompt_build)
+
+
+    evolve_prompt_propose_parser = evolve_subcommands.add_parser("prompt-propose", help="Create an applicable prompt update proposal.")
+    evolve_prompt_propose_parser.add_argument("prompt_id", help="Prompt id, e.g. role.developer.")
+    evolve_prompt_propose_parser.add_argument("--template", default="", help="Proposed prompt template text.")
+    evolve_prompt_propose_parser.add_argument("--template-file", help="Read proposed prompt template from a UTF-8 file.")
+    evolve_prompt_propose_parser.add_argument("--goal", required=True, help="Proposal goal.")
+    evolve_prompt_propose_parser.add_argument("--rationale", default="", help="Proposal rationale.")
+    evolve_prompt_propose_parser.add_argument("--risk", choices=["low", "medium", "high"], default="medium", help="Expected risk level.")
+    evolve_prompt_propose_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_prompt_propose_parser)
+    evolve_prompt_propose_parser.set_defaults(func=cmd_evolve_prompt_propose)
+
+    evolve_apply_parser = evolve_subcommands.add_parser("apply", help="Apply an approved proposal with a registered applicator.")
+    evolve_apply_parser.add_argument("proposal_id", help="Approved proposal id.")
+    evolve_apply_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_apply_parser)
+    evolve_apply_parser.set_defaults(func=cmd_evolve_apply)
 
     evolve_memory_update_parser = evolve_subcommands.add_parser("memory-update", help="Update a versioned memory policy asset.")
     evolve_memory_update_parser.add_argument("policy_id", help="Memory policy id, e.g. memory.default.")

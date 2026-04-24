@@ -282,3 +282,32 @@ def test_memory_manager_applies_versioned_policy(tmp_path):
     assert kept is not None
     assert manager.get_memory_policy()["importance_threshold"] == 8
     assert conversation[-1]["metadata"]["memory_policy_id"] == "memory.default"
+
+
+def test_pipeline_applies_approved_prompt_update_proposal(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+    )
+    pipeline.seed_assets()
+    proposed = pipeline.propose_prompt_update(
+        "role.developer",
+        "Implement {task} through approved proposal apply.",
+        goal="Make prompt proposal application real",
+        rationale="test approved prompt proposal apply",
+        risk="low",
+    )
+    proposal_id = proposed["proposal"]["proposal_id"]
+    pipeline.set_proposal_status(proposal_id, "approved", reason="test approval")
+
+    applied = pipeline.apply_proposal(proposal_id)
+
+    assert applied["prompt"]["prompt_id"] == "role.developer"
+    assert applied["prompt"]["version"] == 2
+    assert pipeline.proposal_store.get(proposal_id).status.value == "applied"
+    assert "approved proposal apply" in pipeline.prompt_registry.get("role.developer").template
