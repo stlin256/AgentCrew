@@ -147,3 +147,24 @@ def test_pipeline_seeds_assets_and_records_ledger(tmp_path):
     assert result["role_count"] >= 5
     assert ledger.summarize()["latest_status"] == "seeded"
     assert pipeline.assets_summary()["roles"]["role_count"] == result["role_count"]
+
+
+def test_pipeline_updates_proposal_status(tmp_path):
+    ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
+    store = ProposalStore(tmp_path / "proposals.json")
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=ledger,
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=store,
+    )
+    plan = pipeline.plan_system_evolution("Improve prompts", domains=["prompts"])
+    proposal_id = plan["proposals"][0]["proposal_id"]
+
+    result = pipeline.set_proposal_status(proposal_id, "approved", reason="safe prompt registry change")
+
+    assert result["proposal"]["status"] == "approved"
+    assert store.get(proposal_id).status.value == "approved"
+    assert store.summarize()["statuses"]["approved"] == 1
+    assert ledger.summarize()["latest_status"] == "approved"

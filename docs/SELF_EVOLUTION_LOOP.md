@@ -115,3 +115,16 @@ data/evolution/roles.json
 ```
 
 The prompt registry stores system and role prompt templates with versions, scopes, variables, descriptions, and metadata. The role registry stores role responsibilities, capabilities, constraints, linked prompt ids, and versions. Future evolution cycles can propose changes to these registries before applying them to runtime teams.
+
+
+## Proposal Approval Flow
+
+Self-evolution proposals can now move through an auditable approval flow before any future mutation is allowed:
+
+```bash
+AgentCrew evolve proposals
+AgentCrew evolve approve proposal-abc123 --reason "Low-risk prompt improvement"
+AgentCrew evolve reject proposal-def456 --reason "Conflicts with current architecture"
+```
+
+Approval does not apply changes yet. It records intent in the proposal store and ledger so a later isolated worktree/apply step can promote only reviewed proposals.

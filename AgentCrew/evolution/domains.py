@@ -167,6 +167,30 @@ class ProposalStore:
         self.save(proposals)
         return proposal
 
+    def get(self, proposal_id: str) -> EvolutionProposal | None:
+        for proposal in self.load():
+            if proposal.proposal_id == proposal_id:
+                return proposal
+        return None
+
+    def update_status(
+        self,
+        proposal_id: str,
+        status: ProposalStatus,
+        metadata: dict[str, Any] | None = None,
+    ) -> EvolutionProposal:
+        proposals = self.load()
+        for proposal in proposals:
+            if proposal.proposal_id != proposal_id:
+                continue
+            proposal.status = status
+            if metadata:
+                proposal.metadata.update(metadata)
+            proposal.metadata["status_updated_at"] = datetime.now(timezone.utc).isoformat()
+            self.save(proposals)
+            return proposal
+        raise KeyError(f"Proposal not found: {proposal_id}")
+
     def summarize(self) -> dict[str, Any]:
         proposals = self.load()
         by_domain: dict[str, int] = {}

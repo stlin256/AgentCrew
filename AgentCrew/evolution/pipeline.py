@@ -11,6 +11,7 @@ from .assets import PromptRegistry, RoleRegistry
 from .domains import (
     EvolutionDomain,
     EvolutionProposal,
+    ProposalStatus,
     ProposalStore,
     built_in_targets,
     default_policies,
@@ -90,6 +91,34 @@ class EvolutionPipeline:
         }
 
 
+
+
+    def proposals_summary(self) -> dict[str, Any]:
+        """Return all stored evolution proposals grouped by status/domain."""
+        return self.proposal_store.summarize()
+
+    def set_proposal_status(
+        self,
+        proposal_id: str,
+        status: str,
+        reason: str = "",
+    ) -> dict[str, Any]:
+        """Approve, reject, or otherwise update a proposal without applying it."""
+        transaction_id = self.ledger.new_transaction_id("proposal")
+        updated = self.proposal_store.update_status(
+            proposal_id,
+            ProposalStatus(status),
+            metadata={"reason": reason} if reason else None,
+        )
+        payload = {"proposal": updated.to_dict(), "reason": reason}
+        self.ledger.append(
+            transaction_id,
+            "proposal-status",
+            updated.status.value,
+            f"Proposal {proposal_id} marked {updated.status.value}",
+            payload,
+        )
+        return {"transaction_id": transaction_id, **payload}
 
     def assets_summary(self) -> dict[str, Any]:
         """Return current versioned role and prompt assets."""

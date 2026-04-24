@@ -199,6 +199,32 @@ def cmd_evolve_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_proposals(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.proposals_summary()
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Proposals: {payload['proposal_count']} ({payload['proposal_path']})")
+        for proposal in payload["proposals"]:
+            target = proposal["target"]
+            print(f"- {proposal['proposal_id']} [{proposal['status']}] {target['domain']}:{target['name']} - {proposal['goal']}")
+    return 0
+
+
+def cmd_evolve_proposal_status(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.set_proposal_status(args.proposal_id, args.status, reason=args.reason or "")
+    if args.json:
+        _print_json(payload)
+    else:
+        proposal = payload["proposal"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Proposal: {proposal['proposal_id']}")
+        print(f"Status: {proposal['status']}")
+    return 0
+
+
 def cmd_evolve_assets(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.seed_assets(overwrite=args.overwrite) if args.seed else pipeline.assets_summary()
@@ -336,6 +362,26 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_status_parser.set_defaults(func=cmd_evolve_status)
 
 
+
+
+    evolve_proposals_parser = evolve_subcommands.add_parser("proposals", help="List stored self-evolution proposals.")
+    evolve_proposals_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_proposals_parser)
+    evolve_proposals_parser.set_defaults(func=cmd_evolve_proposals)
+
+    evolve_approve_parser = evolve_subcommands.add_parser("approve", help="Approve a proposal for future application.")
+    evolve_approve_parser.add_argument("proposal_id", help="Proposal id.")
+    evolve_approve_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_approve_parser.add_argument("--reason", default="", help="Approval rationale.")
+    _add_json_flag(evolve_approve_parser)
+    evolve_approve_parser.set_defaults(func=cmd_evolve_proposal_status, status="approved")
+
+    evolve_reject_parser = evolve_subcommands.add_parser("reject", help="Reject a proposal.")
+    evolve_reject_parser.add_argument("proposal_id", help="Proposal id.")
+    evolve_reject_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_reject_parser.add_argument("--reason", default="", help="Rejection rationale.")
+    _add_json_flag(evolve_reject_parser)
+    evolve_reject_parser.set_defaults(func=cmd_evolve_proposal_status, status="rejected")
 
     evolve_assets_parser = evolve_subcommands.add_parser("assets", help="Inspect or seed versioned role and prompt assets.")
     evolve_assets_parser.add_argument("--workspace", default=".", help="Workspace root.")
