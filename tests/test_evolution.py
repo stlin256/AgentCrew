@@ -600,6 +600,32 @@ def test_pipeline_deduplicates_followup_proposals_by_report(tmp_path):
     assert pipeline.proposal_store.summarize()["proposal_count"] == 1
 
 
+def test_pipeline_limits_followup_proposals_by_budget(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    for index in range(3):
+        pipeline.report_store.append(
+            f"tx-fail-{index}",
+            "proposal_apply",
+            "failed",
+            "rolled back",
+            {"proposal_id": f"proposal-fail-{index}", "validation": {"results": [{"passed": False}]}},
+        )
+
+    result = pipeline.create_followup_proposals(max_proposals=2)
+
+    assert result["proposal_count"] == 2
+    assert result["skipped_count"] == 1
+    assert result["skipped"][0]["reason"] == "follow-up proposal budget exhausted"
+    assert pipeline.proposal_store.summarize()["proposal_count"] == 2
+
+
 def test_autonomous_loop_scores_apply_reports_and_creates_followups(tmp_path):
     pipeline = EvolutionPipeline(
         workspace=tmp_path,

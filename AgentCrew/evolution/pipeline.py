@@ -50,7 +50,12 @@ class EvolutionPipeline:
         """Recommend next actions from scored evolution reports."""
         return EvolutionRecommender(EvolutionScorer(self.report_store)).recommend(limit=limit)
 
-    def run_autonomous_loop(self, limit: int = 20, validate: bool = True) -> dict[str, Any]:
+    def run_autonomous_loop(
+        self,
+        limit: int = 20,
+        validate: bool = True,
+        max_followups: int | None = None,
+    ) -> dict[str, Any]:
         """Run one safe observe-score-recommend-propose loop without applying mutations."""
         transaction_id = self.ledger.new_transaction_id("loop")
         validation = self.validator.run_summary() if validate else {"skipped": True, "passed": True, "results": []}
@@ -65,7 +70,7 @@ class EvolutionPipeline:
 
         scores = self.score_reports(limit=limit)
         recommendations = self.recommend_next_actions(limit=limit)
-        followup = self.create_followup_proposals(limit=limit) if validation.get("passed") else {
+        followup = self.create_followup_proposals(limit=limit, max_proposals=max_followups) if validation.get("passed") else {
             "transaction_id": None,
             "proposal_count": 0,
             "skipped_count": 0,
@@ -108,7 +113,7 @@ class EvolutionPipeline:
             f"skipped {skipped_count}."
         )
 
-    def create_followup_proposals(self, limit: int = 20) -> dict[str, Any]:
+    def create_followup_proposals(self, limit: int = 20, max_proposals: int | None = None) -> dict[str, Any]:
         """Turn non-keep recommendations into auditable follow-up proposals."""
         transaction_id = self.ledger.new_transaction_id("followup")
         recommendations = self.recommend_next_actions(limit=limit)
@@ -123,6 +128,9 @@ class EvolutionPipeline:
             source_key = self._followup_source_key(recommendation)
             if source_key in existing_sources:
                 skipped.append({"source": source_key, "reason": "follow-up proposal already exists"})
+                continue
+            if max_proposals is not None and len(proposals) >= max_proposals:
+                skipped.append({"source": source_key, "reason": "follow-up proposal budget exhausted"})
                 continue
             target = targets[self._followup_domain(recommendation)]
             proposal = EvolutionProposal(
@@ -146,6 +154,7 @@ class EvolutionPipeline:
 
         payload = {
             "limit": limit,
+            "max_proposals": max_proposals,
             "next_action": recommendations["next_action"],
             "proposal_count": len(proposals),
             "proposals": [proposal.to_dict() for proposal in proposals],

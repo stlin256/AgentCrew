@@ -299,11 +299,14 @@ Recommendations can now be converted back into governed proposals, closing the o
 AgentCrew evolve follow-up
 AgentCrew evolve follow-up --json
 AgentCrew evolve follow-up --limit 10
+AgentCrew evolve follow-up --max-proposals 2
 ```
 
 `keep` recommendations are skipped. `plan_followup` recommendations create architecture follow-up proposals, while `rollback_or_rework` recommendations create high-risk code rework proposals. Every generated proposal records the source report, transaction, original proposal id when available, score evidence, and `auto_apply_allowed=false` so human or higher-level policy review remains required before mutation.
 
 Follow-up generation is idempotent per source report or transaction: rerunning the command skips sources that already have a `followup_plan` proposal, which lets scheduled loops run safely without flooding the proposal store.
+
+Use `--max-proposals` to cap how many follow-up proposals one run may create. Sources beyond the budget are recorded as skipped with `follow-up proposal budget exhausted`.
 
 
 ## Autonomous Loop Iteration
@@ -314,6 +317,7 @@ Follow-up generation is idempotent per source report or transaction: rerunning t
 AgentCrew evolve loop
 AgentCrew evolve loop --json
 AgentCrew evolve loop --limit 10
+AgentCrew evolve loop --max-followups 2
 ```
 
 The loop validates the workspace, scores recent `proposal_apply` reports, produces recommendations, and creates any missing follow-up proposals. It also writes an `evolution_loop` report, but scoring intentionally ignores loop reports and only scores proposal application reports. This prevents recursive bookkeeping noise from steering the next iteration.

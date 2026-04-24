@@ -295,7 +295,7 @@ def cmd_evolve_recommend(args: argparse.Namespace) -> int:
 
 def cmd_evolve_follow_up(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
-    payload = pipeline.create_followup_proposals(limit=args.limit)
+    payload = pipeline.create_followup_proposals(limit=args.limit, max_proposals=args.max_proposals)
     if args.json:
         _print_json(payload)
     else:
@@ -311,7 +311,11 @@ def cmd_evolve_follow_up(args: argparse.Namespace) -> int:
 
 def cmd_evolve_loop(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
-    payload = pipeline.run_autonomous_loop(limit=args.limit, validate=not args.no_validate)
+    payload = pipeline.run_autonomous_loop(
+        limit=args.limit,
+        validate=not args.no_validate,
+        max_followups=args.max_followups,
+    )
     if args.json:
         _print_json(payload)
     else:
@@ -624,6 +628,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evolve_follow_up_parser.add_argument("--workspace", default=".", help="Workspace root.")
     evolve_follow_up_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to analyze.")
+    evolve_follow_up_parser.add_argument("--max-proposals", type=int, help="Maximum follow-up proposals to create.")
     _add_json_flag(evolve_follow_up_parser)
     evolve_follow_up_parser.set_defaults(func=cmd_evolve_follow_up)
 
@@ -633,6 +638,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evolve_loop_parser.add_argument("--workspace", default=".", help="Workspace root.")
     evolve_loop_parser.add_argument("--limit", type=int, default=20, help="Number of recent apply reports to analyze.")
+    evolve_loop_parser.add_argument("--max-followups", type=int, help="Maximum follow-up proposals to create.")
     evolve_loop_parser.add_argument("--no-validate", action="store_true", help="Skip pre-loop validation gate.")
     _add_json_flag(evolve_loop_parser)
     evolve_loop_parser.set_defaults(func=cmd_evolve_loop)
