@@ -380,3 +380,18 @@ If you like this project, please consider sponsoring our development!
 Made with ❤️ by [stlin256](https://github.com/stlin256)
 
 </div>
+
+---
+
+## CLI Quick Check
+
+AgentCrew includes a small CLI for installation smoke tests and local inspection:
+
+```bash
+AgentCrew version
+AgentCrew teams
+AgentCrew task create "Example task" --assignee Developer-A
+AgentCrew task stats --json
+```
+
+See [`docs/CLI.md`](docs/CLI.md) for full command usage and [`docs/ITERATION_PLAN.md`](docs/ITERATION_PLAN.md) for the compatibility and supportability roadmap.

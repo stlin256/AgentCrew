@@ -1,4 +1,4 @@
-# OpenAgent Documentation
+# AgentCrew Documentation
 
 ## Table of Contents
 
@@ -8,6 +8,8 @@
 - [API Reference](#api-reference)
 - [Configuration](#configuration)
 - [Examples](#examples)
+- [CLI](CLI.md)
+- [Iteration Plan](ITERATION_PLAN.md)
 
 ---
 
@@ -100,6 +102,10 @@ comm.send_message(
 4. **Communication** (`communication.py`)
    - Message bus
    - Pub/sub pattern
+
+5. **CLI** (`cli.py`)
+   - Install smoke tests
+   - Team, task, and message inspection
 
 ---
 

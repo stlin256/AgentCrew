@@ -1,0 +1,257 @@
+﻿"""Command line interface for AgentCrew."""
+from __future__ import annotations
+
+import argparse
+import json
+from typing import Any, Iterable
+
+from . import __version__
+from .agents import load_teams
+from .communication import MessageType, get_communication
+from .executor import TaskStatus, get_executor
+
+
+def _print_json(data: Any) -> None:
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _add_json_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--json", action="store_true", help="Output machine-readable JSON.")
+
+
+def _format_rows(headers: Iterable[str], rows: Iterable[Iterable[Any]]) -> str:
+    headers = list(headers)
+    rows = [[str(value) for value in row] for row in rows]
+    widths = [len(header) for header in headers]
+    for row in rows:
+        for index, value in enumerate(row):
+            widths[index] = max(widths[index], len(value))
+
+    def render(row: Iterable[Any]) -> str:
+        return "  ".join(str(value).ljust(widths[index]) for index, value in enumerate(row))
+
+    output = [render(headers), render("-" * width for width in widths)]
+    output.extend(render(row) for row in rows)
+    return "\n".join(output)
+
+
+def cmd_version(args: argparse.Namespace) -> int:
+    if args.json:
+        _print_json({"version": __version__})
+    else:
+        print(f"AgentCrew {__version__}")
+    return 0
+
+
+def cmd_teams(args: argparse.Namespace) -> int:
+    teams = load_teams(args.config)
+    payload = {team_id: team.get_status() for team_id, team in teams.items()}
+    if args.json:
+        _print_json(payload)
+        return 0
+
+    rows = [
+        (team_id, status["name"], status["member_count"])
+        for team_id, status in payload.items()
+    ]
+    print(_format_rows(("team_id", "name", "members"), rows))
+    return 0
+
+
+def cmd_task_create(args: argparse.Namespace) -> int:
+    executor = get_executor()
+    task = executor.create_task(
+        title=args.title,
+        description=args.description or "",
+        task_type=args.type,
+        parent_id=args.parent_id,
+    )
+    if args.assignee:
+        executor.assign_task(task.id, args.assignee)
+
+    payload = task.to_dict()
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Created task {task.id}: {task.title}")
+    return 0
+
+
+def cmd_task_list(args: argparse.Namespace) -> int:
+    executor = get_executor()
+    tasks = executor.get_all_tasks()
+    if args.status:
+        status = TaskStatus(args.status)
+        tasks = [task.to_dict() for task in executor.get_tasks_by_status(status)]
+
+    if args.json:
+        _print_json(tasks)
+        return 0
+
+    if not tasks:
+        print("No tasks found.")
+        return 0
+
+    rows = [
+        (
+            task["id"],
+            task["status"],
+            task.get("assignee") or "-",
+            task["title"],
+        )
+        for task in tasks
+    ]
+    print(_format_rows(("id", "status", "assignee", "title"), rows))
+    return 0
+
+
+def cmd_task_show(args: argparse.Namespace) -> int:
+    task = get_executor().get_task(args.task_id)
+    if task is None:
+        print(f"Task not found: {args.task_id}")
+        return 1
+
+    payload = task.to_dict()
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"{payload['id']} [{payload['status']}] {payload['title']}")
+        if payload.get("description"):
+            print(payload["description"])
+    return 0
+
+
+def cmd_task_run(args: argparse.Namespace) -> int:
+    result = get_executor().execute_task(args.task_id)
+    if args.json:
+        _print_json(result)
+    else:
+        print(result.get("message") or result.get("status") or result)
+    return 0 if result.get("status") != "error" else 1
+
+
+def cmd_task_stats(args: argparse.Namespace) -> int:
+    stats = get_executor().get_statistics()
+    if args.json:
+        _print_json(stats)
+    else:
+        for key, value in stats.items():
+            print(f"{key}: {value}")
+    return 0
+
+
+def cmd_message_send(args: argparse.Namespace) -> int:
+    msg_type = MessageType(args.type)
+    message_id = get_communication().send_message(
+        sender=args.sender,
+        receiver=args.receiver,
+        content=args.content,
+        msg_type=msg_type,
+    )
+    if args.json:
+        _print_json({"message_id": message_id})
+    else:
+        print(f"Sent message {message_id}")
+    return 0
+
+
+def cmd_message_inbox(args: argparse.Namespace) -> int:
+    messages = get_communication().get_inbox(args.agent_id, unread_only=args.unread)
+    payload = [message.to_dict() for message in messages]
+    if args.json:
+        _print_json(payload)
+        return 0
+
+    if not payload:
+        print("No messages found.")
+        return 0
+
+    rows = [
+        (
+            message["id"],
+            message["type"],
+            message["sender"],
+            "no" if message["read"] else "yes",
+            message["content"],
+        )
+        for message in payload
+    ]
+    print(_format_rows(("id", "type", "sender", "unread", "content"), rows))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="AgentCrew",
+        description="Manage AgentCrew teams, tasks, and messages.",
+    )
+    subcommands = parser.add_subparsers(dest="command", required=True)
+
+    version_parser = subcommands.add_parser("version", help="Show AgentCrew version.")
+    _add_json_flag(version_parser)
+    version_parser.set_defaults(func=cmd_version)
+
+    teams_parser = subcommands.add_parser("teams", help="List configured teams.")
+    teams_parser.add_argument("--config", default="data/agent_teams.json", help="Team config JSON path.")
+    _add_json_flag(teams_parser)
+    teams_parser.set_defaults(func=cmd_teams)
+
+    task_parser = subcommands.add_parser("task", help="Manage tasks.")
+    task_subcommands = task_parser.add_subparsers(dest="task_command", required=True)
+
+    create_parser = task_subcommands.add_parser("create", help="Create a task.")
+    create_parser.add_argument("title", help="Task title.")
+    create_parser.add_argument("--description", "-d", default="", help="Task description.")
+    create_parser.add_argument("--type", default="default", help="Task type used to select a handler.")
+    create_parser.add_argument("--assignee", help="Agent or worker assigned to the task.")
+    create_parser.add_argument("--parent-id", help="Parent task id.")
+    _add_json_flag(create_parser)
+    create_parser.set_defaults(func=cmd_task_create)
+
+    list_parser = task_subcommands.add_parser("list", help="List tasks in the current process.")
+    list_parser.add_argument("--status", choices=[status.value for status in TaskStatus], help="Filter by task status.")
+    _add_json_flag(list_parser)
+    list_parser.set_defaults(func=cmd_task_list)
+
+    show_parser = task_subcommands.add_parser("show", help="Show task details.")
+    show_parser.add_argument("task_id", help="Task id.")
+    _add_json_flag(show_parser)
+    show_parser.set_defaults(func=cmd_task_show)
+
+    run_parser = task_subcommands.add_parser("run", help="Execute a task by id.")
+    run_parser.add_argument("task_id", help="Task id.")
+    _add_json_flag(run_parser)
+    run_parser.set_defaults(func=cmd_task_run)
+
+    stats_parser = task_subcommands.add_parser("stats", help="Show task statistics.")
+    _add_json_flag(stats_parser)
+    stats_parser.set_defaults(func=cmd_task_stats)
+
+    message_parser = subcommands.add_parser("message", help="Send and read messages.")
+    message_subcommands = message_parser.add_subparsers(dest="message_command", required=True)
+
+    send_parser = message_subcommands.add_parser("send", help="Send a message.")
+    send_parser.add_argument("sender", help="Sender id.")
+    send_parser.add_argument("receiver", help="Receiver id.")
+    send_parser.add_argument("content", help="Message content.")
+    send_parser.add_argument("--type", choices=[msg_type.value for msg_type in MessageType], default=MessageType.CHAT.value)
+    _add_json_flag(send_parser)
+    send_parser.set_defaults(func=cmd_message_send)
+
+    inbox_parser = message_subcommands.add_parser("inbox", help="Show an agent inbox.")
+    inbox_parser.add_argument("agent_id", help="Agent id.")
+    inbox_parser.add_argument("--unread", action="store_true", help="Only show unread messages.")
+    _add_json_flag(inbox_parser)
+    inbox_parser.set_defaults(func=cmd_message_inbox)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

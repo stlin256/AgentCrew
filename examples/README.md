@@ -1,10 +1,10 @@
-# OpenAgent Examples
+# AgentCrew Examples
 
-This directory contains various examples demonstrating OpenAgent's capabilities.
+This directory contains various examples demonstrating AgentCrew capabilities.
 
 ## Running Examples
 
-Make sure OpenAgent is installed:
+Make sure AgentCrew is installed:
 
 ```bash
 pip install AgentCrew
