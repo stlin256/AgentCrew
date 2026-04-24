@@ -277,3 +277,15 @@ The current scorer uses report status, validation checks, proposal linkage, and 
 - `rollback_or_rework`
 
 This gives future autonomous loops a machine-readable decision signal instead of only raw logs.
+
+
+## Evolution Recommendations
+
+Scores are converted into concrete next-action recommendations:
+
+```bash
+AgentCrew evolve recommend
+AgentCrew evolve recommend --json
+```
+
+Recommendations prioritize failed or rolled-back evolutions, suggest follow-up iterations for middling scores, and preserve high-scoring changes while monitoring future reports.

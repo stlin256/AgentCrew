@@ -6,6 +6,7 @@ from typing import Any
 
 from .git_ops import GitWorkspace
 from .ledger import EvolutionLedger
+from .recommendations import EvolutionRecommender
 from .reporting import EvolutionReportStore
 from .scoring import EvolutionScorer
 from .validator import ValidationGate
@@ -44,6 +45,10 @@ class EvolutionPipeline:
         self.role_registry = role_registry or RoleRegistry(self.workspace / "data" / "evolution" / "roles.json")
         self.memory_policy_registry = memory_policy_registry or MemoryPolicyRegistry(self.workspace / "data" / "evolution" / "memory_policies.json")
         self.report_store = report_store or EvolutionReportStore(self.workspace / "data" / "evolution" / "reports.jsonl")
+
+    def recommend_next_actions(self, limit: int = 20) -> dict[str, Any]:
+        """Recommend next actions from scored evolution reports."""
+        return EvolutionRecommender(EvolutionScorer(self.report_store)).recommend(limit=limit)
 
     def score_reports(self, limit: int = 20) -> dict[str, Any]:
         """Score recent evolution reports and recommend next actions."""

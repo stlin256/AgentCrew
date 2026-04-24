@@ -6,6 +6,8 @@ from AgentCrew.evolution import (
     EvolutionDomain,
     EvolutionLedger,
     EvolutionPipeline,
+    EvolutionRecommendation,
+    EvolutionRecommender,
     EvolutionReportStore,
     EvolutionScorer,
     MemoryPolicyRegistry,
@@ -481,3 +483,31 @@ def test_pipeline_scores_reports(tmp_path):
 
     assert summary["report_count"] == 1
     assert summary["scores"][0]["recommendation"] == "keep"
+
+
+def test_evolution_recommender_prioritizes_failures(tmp_path):
+    store = EvolutionReportStore(tmp_path / "reports.jsonl")
+    store.append("tx-pass", "proposal_apply", "passed", "ok", {"validation": {"results": [{"passed": True}]}})
+    store.append("tx-fail", "proposal_apply", "failed", "rolled back", {"validation": {"results": [{"passed": False}]}})
+
+    recommender = EvolutionRecommender(EvolutionScorer(store))
+    result = recommender.recommend()
+
+    assert result["next_action"] == "rework_failed_evolutions"
+    assert any(item["priority"] == "high" for item in result["recommendations"])
+
+
+def test_pipeline_recommends_next_actions(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append("tx", "proposal_apply", "passed", "ok", {"validation": {"results": [{"passed": True}]}})
+
+    result = pipeline.recommend_next_actions()
+
+    assert result["next_action"] == "preserve_and_monitor"
+    assert result["recommendations"][0]["action"] == "keep"

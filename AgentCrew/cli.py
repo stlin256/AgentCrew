@@ -281,6 +281,18 @@ def cmd_evolve_memory_propose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_recommend(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.recommend_next_actions(limit=args.limit)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Next action: {payload['next_action']}")
+        for item in payload["recommendations"]:
+            print(f"- [{item['priority']}] {item['action']}: {item['reason']}")
+    return 0
+
+
 def cmd_evolve_score(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.score_reports(limit=args.limit)
@@ -567,6 +579,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 
+
+
+    evolve_recommend_parser = evolve_subcommands.add_parser("recommend", help="Recommend next actions from evolution scores.")
+    evolve_recommend_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_recommend_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to analyze.")
+    _add_json_flag(evolve_recommend_parser)
+    evolve_recommend_parser.set_defaults(func=cmd_evolve_recommend)
 
     evolve_score_parser = evolve_subcommands.add_parser("score", help="Score recent self-evolution reports.")
     evolve_score_parser.add_argument("--workspace", default=".", help="Workspace root.")

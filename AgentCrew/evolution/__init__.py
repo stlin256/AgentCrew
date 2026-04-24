@@ -21,11 +21,14 @@ from .git_ops import GitWorkspace, GitWorkspaceStatus
 from .ledger import EvolutionEvent, EvolutionLedger
 from .pipeline import EvolutionPipeline
 from .prompting import PromptAssembler
+from .recommendations import EvolutionRecommendation, EvolutionRecommender
 from .reporting import EvolutionReport, EvolutionReportStore
 from .scoring import EvolutionScore, EvolutionScorer
 from .validator import ValidationGate, ValidationResult
 
 __all__ = [
+    "EvolutionRecommendation",
+    "EvolutionRecommender",
     "EvolutionScore",
     "EvolutionScorer",
     "EvolutionReport",
