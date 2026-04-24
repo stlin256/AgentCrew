@@ -84,16 +84,31 @@ class Task:
 class TaskExecutor:
     """任务执行器"""
     
-    def __init__(self, prompt_assembler=None):
+    def __init__(self, prompt_assembler=None, llm_provider=None):
         self.tasks: Dict[str, Task] = {}
         self.task_handlers: Dict[str, Callable] = {}
         self.prompt_assembler = prompt_assembler
+        self.llm_provider = llm_provider
         self._call_logger = get_logger()
     
 
     def set_prompt_assembler(self, prompt_assembler):
         """Set the prompt assembler used to build runtime task context."""
         self.prompt_assembler = prompt_assembler
+
+    def set_llm_provider(self, llm_provider):
+        """Set the LLM provider used by llm task execution."""
+        self.llm_provider = llm_provider
+
+    def _get_llm_provider(self):
+        if self.llm_provider is not None:
+            return self.llm_provider
+        try:
+            from .llm import create_llm_provider
+        except Exception:
+            return None
+        self.llm_provider = create_llm_provider()
+        return self.llm_provider
 
     def _get_prompt_assembler(self):
         if self.prompt_assembler is not None:
@@ -147,6 +162,30 @@ class TaskExecutor:
             return context
         context["prompt"] = prompt_payload
         return context
+
+    def build_llm_messages(self, task: Task, runtime_context: Dict | None = None) -> List[Dict[str, str]]:
+        """Build provider-neutral chat messages for an LLM task."""
+        runtime_context = runtime_context or self.build_runtime_context(task)
+        system_prompt = "You are an AgentCrew agent. Complete the assigned task with concise, actionable output."
+        prompt_payload = runtime_context.get("prompt") if isinstance(runtime_context, dict) else None
+        if isinstance(prompt_payload, dict) and prompt_payload.get("content"):
+            system_prompt = prompt_payload["content"]
+        user_prompt = task.title
+        if task.description:
+            user_prompt = f"{task.title}\n\n{task.description}"
+        return [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+
+    def execute_llm_task(self, task: Task, runtime_context: Dict | None = None) -> Dict:
+        """Execute a task through the configured LLM provider."""
+        provider = self._get_llm_provider()
+        if provider is None:
+            raise RuntimeError("No LLM provider is configured.")
+        messages = self.build_llm_messages(task, runtime_context=runtime_context)
+        response = provider.complete(messages)
+        return {"content": response.content, "llm": response.to_dict()}
 
     def register_handler(self, task_type: str, handler: Callable):
         """注册任务处理器"""
@@ -300,6 +339,29 @@ class TaskExecutor:
                 )
                 
                 return {"status": "error", "message": str(e)}
+        elif task_type == "llm" or task.metadata.get("use_llm"):
+            try:
+                self.start_task(task_id)
+                result = self.execute_llm_task(task, runtime_context=runtime_context)
+                self.complete_task(task_id, result)
+                duration_ms = (time.time() - start_time) * 1000
+                self._call_logger.log_call_end(
+                    call_id,
+                    result=result,
+                    status=CallStatus.SUCCESS,
+                    duration_ms=duration_ms
+                )
+                return {"status": "ok", "result": result, "runtime_context": runtime_context}
+            except Exception as e:
+                self.fail_task(task_id, str(e))
+                duration_ms = (time.time() - start_time) * 1000
+                self._call_logger.log_call_end(
+                    call_id,
+                    result={"error": str(e)},
+                    status=CallStatus.FAILED,
+                    duration_ms=duration_ms
+                )
+                return {"status": "error", "message": str(e), "runtime_context": runtime_context}
         else:
             self._call_logger.log_call_end(
                 call_id,

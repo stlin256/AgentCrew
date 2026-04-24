@@ -415,6 +415,28 @@ The loop validates the workspace, scores recent proposal application reports, re
 See [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md) for the complete workflow.
 
 
+## LLM Configuration
+
+AgentCrew supports a provider-neutral LLM layer for direct prompts and `llm` task execution. Supported providers include offline `mock`, OpenAI Chat Completions-compatible APIs, OpenAI Responses API, Anthropic Claude, and Google Gemini.
+
+```yaml
+llm_provider: openai-responses
+llm_model: gpt-4.1-mini
+llm_base_url: https://api.openai.com/v1
+llm_api_key_env: OPENAI_API_KEY
+llm_temperature: 0.2
+llm_timeout: 60
+```
+
+```bash
+AgentCrew llm config
+AgentCrew llm prompt "Summarize AgentCrew in one sentence."
+AgentCrew task create "Write release notes" --type llm --description "Mention validation results."
+```
+
+See [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) for provider-specific examples.
+
+
 ## Development Checks
 
 ```bash

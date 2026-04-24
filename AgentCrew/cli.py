@@ -8,8 +8,10 @@ from typing import Any, Iterable
 from . import __version__
 from .agents import load_teams
 from .communication import MessageType, get_communication
+from .config import load_config
 from .executor import TaskStatus, get_executor
 from .evolution import EvolutionPipeline, PromptAssembler
+from .llm import create_llm_provider
 
 
 def _print_json(data: Any) -> None:
@@ -139,6 +141,32 @@ def cmd_task_stats(args: argparse.Namespace) -> int:
     else:
         for key, value in stats.items():
             print(f"{key}: {value}")
+    return 0
+
+
+def cmd_llm_config(args: argparse.Namespace) -> int:
+    config = load_config(args.config)
+    payload = config.to_dict()
+    if args.json:
+        _print_json(payload)
+    else:
+        for key in sorted(payload):
+            print(f"{key}: {payload[key]}")
+    return 0
+
+
+def cmd_llm_prompt(args: argparse.Namespace) -> int:
+    provider = create_llm_provider(load_config(args.config))
+    messages = []
+    if args.system:
+        messages.append({"role": "system", "content": args.system})
+    messages.append({"role": "user", "content": args.prompt})
+    response = provider.complete(messages)
+    payload = response.to_dict()
+    if args.json:
+        _print_json(payload)
+    else:
+        print(response.content)
     return 0
 
 
@@ -582,6 +610,21 @@ def build_parser() -> argparse.ArgumentParser:
     stats_parser = task_subcommands.add_parser("stats", help="Show task statistics.")
     _add_json_flag(stats_parser)
     stats_parser.set_defaults(func=cmd_task_stats)
+
+    llm_parser = subcommands.add_parser("llm", help="Use configured LLM providers.")
+    llm_subcommands = llm_parser.add_subparsers(dest="llm_command", required=True)
+
+    llm_config_parser = llm_subcommands.add_parser("config", help="Show resolved LLM/runtime configuration.")
+    llm_config_parser.add_argument("--config", help="Config file path.")
+    _add_json_flag(llm_config_parser)
+    llm_config_parser.set_defaults(func=cmd_llm_config)
+
+    llm_prompt_parser = llm_subcommands.add_parser("prompt", help="Send a prompt to the configured LLM provider.")
+    llm_prompt_parser.add_argument("prompt", help="User prompt.")
+    llm_prompt_parser.add_argument("--system", help="Optional system prompt.")
+    llm_prompt_parser.add_argument("--config", help="Config file path.")
+    _add_json_flag(llm_prompt_parser)
+    llm_prompt_parser.set_defaults(func=cmd_llm_prompt)
 
     message_parser = subcommands.add_parser("message", help="Send and read messages.")
     message_subcommands = message_parser.add_subparsers(dest="message_command", required=True)

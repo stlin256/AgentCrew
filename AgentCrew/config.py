@@ -27,6 +27,12 @@ class AgentCrewConfig:
     call_log_db: str | None = None
     log_level: str = "INFO"
     vector_backend: str = "memory"
+    llm_provider: str = "mock"
+    llm_model: str = "mock"
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_api_key_env: str = "OPENAI_API_KEY"
+    llm_temperature: float = 0.2
+    llm_timeout: int = 60
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -98,5 +104,15 @@ def _read_env_overrides(env: Mapping[str, str]) -> dict[str, Any]:
     for field in fields(AgentCrewConfig):
         env_name = f"{ENV_PREFIX}{field.name.upper()}"
         if env_name in env:
-            overrides[field.name] = env[env_name]
+            overrides[field.name] = _coerce_env_value(env[env_name], field.name)
     return overrides
+
+
+def _coerce_env_value(value: str, field_name: str) -> Any:
+    int_fields = {"llm_timeout"}
+    float_fields = {"llm_temperature"}
+    if field_name in int_fields:
+        return int(value)
+    if field_name in float_fields:
+        return float(value)
+    return value

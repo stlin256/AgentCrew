@@ -176,6 +176,35 @@ CI 会在 Windows、Linux、macOS 上针对 Python 3.10-3.13 运行同类检查�
 - 错误处理约定见 [`docs/ERROR_HANDLING.md`](docs/ERROR_HANDLING.md)。
 - 自我演化闭环说明见 [`docs/SELF_EVOLUTION_LOOP.md`](docs/SELF_EVOLUTION_LOOP.md)。
 
+## LLM 配置
+
+AgentCrew 支持统一的 LLM Provider 配置，可选择离线 mock、OpenAI Chat Completions 兼容接口、OpenAI Responses API、Anthropic Claude 和 Google Gemini。
+
+```yaml
+llm_provider: openai-responses
+llm_model: gpt-4.1-mini
+llm_base_url: https://api.openai.com/v1
+llm_api_key_env: OPENAI_API_KEY
+llm_temperature: 0.2
+llm_timeout: 60
+```
+
+常用环境变量：
+
+```powershell
+$env:OPENAI_API_KEY="你的 OpenAI Key"
+$env:ANTHROPIC_API_KEY="你的 Anthropic Key"
+$env:GEMINI_API_KEY="你的 Gemini Key"
+```
+
+直接测试 LLM：
+
+```bash
+AgentCrew llm config
+AgentCrew llm prompt "用一句话介绍 AgentCrew"
+AgentCrew task create "写一份发布说明" --type llm --description "提到验证结果"
+```
+
 ## 团队角色
 
 | 角色 | 代码 | 职责 |
