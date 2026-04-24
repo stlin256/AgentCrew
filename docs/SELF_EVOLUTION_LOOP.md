@@ -304,3 +304,18 @@ AgentCrew evolve follow-up --limit 10
 `keep` recommendations are skipped. `plan_followup` recommendations create architecture follow-up proposals, while `rollback_or_rework` recommendations create high-risk code rework proposals. Every generated proposal records the source report, transaction, original proposal id when available, score evidence, and `auto_apply_allowed=false` so human or higher-level policy review remains required before mutation.
 
 Follow-up generation is idempotent per source report or transaction: rerunning the command skips sources that already have a `followup_plan` proposal, which lets scheduled loops run safely without flooding the proposal store.
+
+
+## Autonomous Loop Iteration
+
+`evolve loop` runs one guarded self-evolution loop iteration:
+
+```bash
+AgentCrew evolve loop
+AgentCrew evolve loop --json
+AgentCrew evolve loop --limit 10
+```
+
+The loop validates the workspace, scores recent `proposal_apply` reports, produces recommendations, and creates any missing follow-up proposals. It also writes an `evolution_loop` report, but scoring intentionally ignores loop reports and only scores proposal application reports. This prevents recursive bookkeeping noise from steering the next iteration.
+
+If validation fails, the loop records the blocked iteration and skips follow-up proposal generation. The command is therefore safe for scheduled automation: it observes and plans, but it does not approve or apply mutations.

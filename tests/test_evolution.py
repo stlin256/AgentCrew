@@ -598,3 +598,53 @@ def test_pipeline_deduplicates_followup_proposals_by_report(tmp_path):
     assert second["proposal_count"] == 0
     assert second["skipped_count"] == 1
     assert pipeline.proposal_store.summarize()["proposal_count"] == 1
+
+
+def test_autonomous_loop_scores_apply_reports_and_creates_followups(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append(
+        "tx-fail",
+        "proposal_apply",
+        "failed",
+        "rolled back",
+        {"proposal_id": "proposal-fail", "validation": {"results": [{"passed": False}]}},
+    )
+
+    result = pipeline.run_autonomous_loop()
+
+    assert result["validation"]["passed"] is True
+    assert result["scores"]["report_count"] == 1
+    assert result["scores"]["report_type"] == "proposal_apply"
+    assert result["followup"]["proposal_count"] == 1
+    assert result["report"]["report_type"] == "evolution_loop"
+
+
+def test_autonomous_loop_blocks_followups_when_validation_fails(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=FailingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        report_store=EvolutionReportStore(tmp_path / "reports.jsonl"),
+    )
+    pipeline.report_store.append(
+        "tx-fail",
+        "proposal_apply",
+        "failed",
+        "rolled back",
+        {"proposal_id": "proposal-fail", "validation": {"results": [{"passed": False}]}},
+    )
+
+    result = pipeline.run_autonomous_loop()
+
+    assert result["validation"]["passed"] is False
+    assert result["followup"]["blocked_reason"] == "validation_failed"
+    assert pipeline.proposal_store.summarize()["proposal_count"] == 0

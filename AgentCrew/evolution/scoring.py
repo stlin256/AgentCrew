@@ -76,8 +76,9 @@ class EvolutionScorer:
             },
         )
 
-    def score_recent(self, limit: int = 20) -> dict[str, Any]:
-        reports = self.report_store.read(limit=limit)
+    def score_recent(self, limit: int = 20, report_type: str = "proposal_apply") -> dict[str, Any]:
+        reports = [report for report in self.report_store.read() if report.report_type == report_type]
+        reports = reports[-limit:]
         scores = [self.score_report(report) for report in reports]
         average = sum(score.score for score in scores) / len(scores) if scores else 0
         recommendations: dict[str, int] = {}
@@ -85,6 +86,7 @@ class EvolutionScorer:
             recommendations[score.recommendation] = recommendations.get(score.recommendation, 0) + 1
         return {
             "report_count": len(reports),
+            "report_type": report_type,
             "average_score": average,
             "recommendations": recommendations,
             "scores": [score.to_dict() for score in scores],

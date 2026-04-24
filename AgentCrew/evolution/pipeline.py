@@ -50,6 +50,51 @@ class EvolutionPipeline:
         """Recommend next actions from scored evolution reports."""
         return EvolutionRecommender(EvolutionScorer(self.report_store)).recommend(limit=limit)
 
+    def run_autonomous_loop(self, limit: int = 20, validate: bool = True) -> dict[str, Any]:
+        """Run one safe observe-score-recommend-propose loop without applying mutations."""
+        transaction_id = self.ledger.new_transaction_id("loop")
+        validation = self.validator.run_summary() if validate else {"skipped": True, "passed": True, "results": []}
+        status = "passed" if validation.get("passed") else "blocked"
+        self.ledger.append(
+            transaction_id,
+            "loop-validate",
+            status,
+            "Validated workspace before autonomous evolution loop",
+            validation,
+        )
+
+        scores = self.score_reports(limit=limit)
+        recommendations = self.recommend_next_actions(limit=limit)
+        followup = self.create_followup_proposals(limit=limit) if validation.get("passed") else {
+            "transaction_id": None,
+            "proposal_count": 0,
+            "skipped_count": 0,
+            "skipped": [],
+            "blocked_reason": "validation_failed",
+        }
+        payload = {
+            "limit": limit,
+            "validation": validation,
+            "scores": scores,
+            "recommendations": recommendations,
+            "followup": followup,
+        }
+        self.ledger.append(
+            transaction_id,
+            "loop-finish",
+            status,
+            "Completed autonomous evolution loop iteration",
+            payload,
+        )
+        report = self.report_store.append(
+            transaction_id,
+            "evolution_loop",
+            status,
+            "Completed autonomous evolution loop iteration",
+            payload,
+        )
+        return {"transaction_id": transaction_id, "report": report.to_dict(), **payload}
+
     def create_followup_proposals(self, limit: int = 20) -> dict[str, Any]:
         """Turn non-keep recommendations into auditable follow-up proposals."""
         transaction_id = self.ledger.new_transaction_id("followup")

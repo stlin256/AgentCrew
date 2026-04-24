@@ -309,6 +309,20 @@ def cmd_evolve_follow_up(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_loop(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.run_autonomous_loop(limit=args.limit, validate=not args.no_validate)
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Validation: {'passed' if payload['validation'].get('passed') else 'blocked'}")
+        print(f"Reports scored: {payload['scores']['report_count']}")
+        print(f"Next action: {payload['recommendations']['next_action']}")
+        print(f"Follow-up proposals: {payload['followup']['proposal_count']}")
+    return 0 if payload["validation"].get("passed") else 1
+
+
 def cmd_evolve_score(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.score_reports(limit=args.limit)
@@ -611,6 +625,16 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_follow_up_parser.add_argument("--limit", type=int, default=20, help="Number of recent reports to analyze.")
     _add_json_flag(evolve_follow_up_parser)
     evolve_follow_up_parser.set_defaults(func=cmd_evolve_follow_up)
+
+    evolve_loop_parser = evolve_subcommands.add_parser(
+        "loop",
+        help="Run one safe autonomous observe-score-recommend-propose loop.",
+    )
+    evolve_loop_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    evolve_loop_parser.add_argument("--limit", type=int, default=20, help="Number of recent apply reports to analyze.")
+    evolve_loop_parser.add_argument("--no-validate", action="store_true", help="Skip pre-loop validation gate.")
+    _add_json_flag(evolve_loop_parser)
+    evolve_loop_parser.set_defaults(func=cmd_evolve_loop)
 
     evolve_score_parser = evolve_subcommands.add_parser("score", help="Score recent self-evolution reports.")
     evolve_score_parser.add_argument("--workspace", default=".", help="Workspace root.")
