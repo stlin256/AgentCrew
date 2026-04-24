@@ -167,3 +167,17 @@ AgentCrew evolve prompt-build developer --json
 ```
 
 This is the first bridge from stored self-evolution assets into runtime behavior: evolved role metadata can appear in `AgentTeam` status, and evolved prompt templates can be assembled for agents without editing source constants.
+
+
+## Upstream Synchronization Protection
+
+`AgentCrew upstream plan` now includes protected evolution paths, a suggested isolated worktree branch, and safe integration steps. The plan is intentionally non-mutating: it does not fetch, merge, or rebase by itself.
+
+Protected paths include the evolution ledger, proposal store, prompt registry, role registry, memory policy registry, and domain-level protected paths from `EvolutionPolicy`.
+
+```bash
+AgentCrew upstream plan --remote origin
+AgentCrew upstream plan --remote upstream --json
+```
+
+A safe upstream update should happen in an isolated `agent/upstream-sync/<transaction>` branch/worktree, preserve protected evolution assets unless explicitly reviewed, and run validation gates before merging back.

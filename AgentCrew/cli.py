@@ -362,7 +362,11 @@ def cmd_upstream_plan(args: argparse.Namespace) -> int:
         print(f"Remote: {payload['remote']}")
         print(f"Current: {payload['current_branch']} @ {payload['current_head']}")
         print(f"Suggested branch: {payload['suggested_branch']}")
+        print(f"Worktree: {payload['worktree_path']}")
         print("Fetch command: " + " ".join(payload["fetch_command"]))
+        print("Protected paths:")
+        for protected_path in payload["protected_paths"]:
+            print(f"- {protected_path}")
     return 0
 
 

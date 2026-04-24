@@ -275,16 +275,63 @@ class EvolutionPipeline:
         self.ledger.append(transaction_id, "plan", "proposed", "Created system evolution proposals", payload)
         return {"transaction_id": transaction_id, **payload}
 
+
+    def _display_path(self, path: Path) -> str:
+        try:
+            path = path.relative_to(self.workspace)
+        except ValueError:
+            pass
+        return str(path).replace("\\", "/")
+
+    def protected_evolution_paths(self) -> list[str]:
+        """Return paths that should be protected during upstream synchronization."""
+        asset_paths = [
+            self.ledger.path,
+            self.proposal_store.path,
+            self.prompt_registry.path,
+            self.role_registry.path,
+            self.memory_policy_registry.path,
+        ]
+        policy_paths = []
+        for policy in default_policies().values():
+            policy_paths.extend(policy.protected_paths)
+        combined = {self._display_path(Path(path)) for path in asset_paths}
+        combined.update(policy_paths)
+        return sorted(combined)
+
+    def dirty_protected_paths(self) -> list[str]:
+        """Return dirty working-tree entries that touch protected evolution paths."""
+        status = self.git.status()
+        protected = self.protected_evolution_paths()
+        dirty = []
+        for line in status.porcelain.splitlines():
+            path = line[3:].replace("\\", "/") if len(line) > 3 else line.replace("\\", "/")
+            if any(path == item or path.startswith(item.rstrip("/") + "/") for item in protected):
+                dirty.append(line)
+        return dirty
+
     def upstream_plan(self, remote: str = "origin") -> dict[str, Any]:
         transaction_id = self.ledger.new_transaction_id("sync")
         status = self.git.status()
         branch = self.git.create_branch_name(transaction_id, prefix="agent/upstream-sync")
+        worktree_path = self.workspace / ".agentcrew" / "worktrees" / transaction_id
         metadata = {
             "remote": remote,
             "current_branch": status.branch,
             "current_head": status.head,
             "suggested_branch": branch,
             "fetch_command": self.git.fetch_command(remote),
+            "worktree_path": str(worktree_path),
+            "worktree_command": self.git.create_worktree_command(branch, worktree_path),
+            "protected_paths": self.protected_evolution_paths(),
+            "dirty_protected_paths": self.dirty_protected_paths(),
+            "integration_steps": [
+                "fetch upstream remote",
+                "create isolated upstream-sync worktree",
+                "merge or rebase upstream inside the isolated worktree",
+                "preserve protected evolution assets unless explicitly reviewed",
+                "run validation gates before merging back",
+            ],
         }
         self.ledger.append(transaction_id, "upstream-plan", "planned", "Prepared upstream sync plan", metadata)
         return {"transaction_id": transaction_id, **metadata}

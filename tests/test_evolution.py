@@ -48,6 +48,9 @@ class CleanGit:
     def fetch_command(self, remote="origin"):
         return ["git", "fetch", remote]
 
+    def create_worktree_command(self, branch, path):
+        return ["git", "worktree", "add", "-b", branch, str(path)]
+
 
 def test_ledger_appends_and_summarizes(tmp_path):
     ledger = EvolutionLedger(tmp_path / "ledger.jsonl")
@@ -84,6 +87,9 @@ def test_pipeline_upstream_plan_is_non_mutating(tmp_path):
     assert plan["remote"] == "upstream"
     assert plan["suggested_branch"].startswith("agent/upstream-sync/")
     assert plan["fetch_command"] == ["git", "fetch", "upstream"]
+    assert plan["worktree_command"][:3] == ["git", "worktree", "add"]
+    assert "data/evolution/proposals.json" in plan["protected_paths"]
+    assert "run validation gates before merging back" in plan["integration_steps"]
 
 
 def test_validation_gate_summary_uses_custom_checks(tmp_path):
