@@ -66,6 +66,7 @@ def cmd_task_create(args: argparse.Namespace) -> int:
         description=args.description or "",
         task_type=args.type,
         parent_id=args.parent_id,
+        metadata={"role_id": args.role_id, "memory_policy_id": args.memory_policy} if args.role_id or args.memory_policy else None,
     )
     if args.assignee:
         executor.assign_task(task.id, args.assignee)
@@ -395,6 +396,8 @@ def build_parser() -> argparse.ArgumentParser:
     create_parser.add_argument("--type", default="default", help="Task type used to select a handler.")
     create_parser.add_argument("--assignee", help="Agent or worker assigned to the task.")
     create_parser.add_argument("--parent-id", help="Parent task id.")
+    create_parser.add_argument("--role-id", help="Runtime role id for evolved prompt context.")
+    create_parser.add_argument("--memory-policy", help="Memory policy id for evolved prompt context.")
     _add_json_flag(create_parser)
     create_parser.set_defaults(func=cmd_task_create)
 

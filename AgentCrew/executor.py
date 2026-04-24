@@ -84,11 +84,70 @@ class Task:
 class TaskExecutor:
     """任务执行器"""
     
-    def __init__(self):
+    def __init__(self, prompt_assembler=None):
         self.tasks: Dict[str, Task] = {}
         self.task_handlers: Dict[str, Callable] = {}
+        self.prompt_assembler = prompt_assembler
         self._call_logger = get_logger()
     
+
+    def set_prompt_assembler(self, prompt_assembler):
+        """Set the prompt assembler used to build runtime task context."""
+        self.prompt_assembler = prompt_assembler
+
+    def _get_prompt_assembler(self):
+        if self.prompt_assembler is not None:
+            return self.prompt_assembler
+        try:
+            from .evolution.prompting import PromptAssembler
+        except Exception:
+            return None
+        self.prompt_assembler = PromptAssembler()
+        return self.prompt_assembler
+
+    def _infer_role_id(self, task: Task) -> Optional[str]:
+        if task.metadata.get("role_id"):
+            return task.metadata["role_id"]
+        if not task.assignee:
+            return None
+        normalized = task.assignee.lower()
+        role_aliases = {
+            "developer": ("developer", "dev"),
+            "architect": ("architect", "arch"),
+            "qa": ("qa", "tester", "test"),
+            "pm": ("pm", "projectmanager", "project-manager"),
+            "techwriter": ("techwriter", "writer", "docs"),
+        }
+        for role_id, aliases in role_aliases.items():
+            if any(alias in normalized for alias in aliases):
+                return role_id
+        return None
+
+    def build_runtime_context(self, task: Task) -> Dict:
+        """Build runtime context from evolved role, prompt, and memory assets."""
+        role_id = self._infer_role_id(task)
+        context = {
+            "task_id": task.id,
+            "task_title": task.title,
+            "task_type": task.metadata.get("task_type", "default"),
+            "assignee": task.assignee,
+            "role_id": role_id,
+        }
+        assembler = self._get_prompt_assembler()
+        if assembler is None or role_id is None:
+            return context
+        try:
+            prompt_payload = assembler.assemble_role_prompt(
+                role_id,
+                variables={"task": task.title, "description": task.description},
+                memory_policy_id=task.metadata.get("memory_policy_id", "memory.default"),
+            )
+        except Exception as exc:
+            context["prompt_error"] = str(exc)
+            return context
+        context["prompt"] = prompt_payload
+        return context
+
     def register_handler(self, task_type: str, handler: Callable):
         """注册任务处理器"""
         self.task_handlers[task_type] = handler
@@ -209,6 +268,8 @@ class TaskExecutor:
         
         task = self.tasks[task_id]
         task_type = task.metadata.get("task_type", "default")
+        runtime_context = self.build_runtime_context(task)
+        task.metadata["runtime_context"] = runtime_context
         
         # 检查是否有对应的处理器
         if task_type in self.task_handlers:
@@ -226,7 +287,7 @@ class TaskExecutor:
                     duration_ms=duration_ms
                 )
                 
-                return {"status": "ok", "result": result}
+                return {"status": "ok", "result": result, "runtime_context": runtime_context}
             except Exception as e:
                 self.fail_task(task_id, str(e))
                 
@@ -246,7 +307,7 @@ class TaskExecutor:
                 status=CallStatus.FAILED,
                 duration_ms=0
             )
-            return {"status": "error", "message": f"No handler for task type: {task_type}"}
+            return {"status": "error", "message": f"No handler for task type: {task_type}", "runtime_context": runtime_context}
     
     def get_task(self, task_id: str) -> Optional[Task]:
         """获取任务"""

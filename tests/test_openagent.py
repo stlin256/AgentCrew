@@ -11,9 +11,10 @@ from AgentCrew import (
     Message,
     MessageType,
     AgentTeam,
+    TaskExecutor,
 )
 from AgentCrew.agents import Agent, AGENT_ROLES, load_role_assets
-from AgentCrew.evolution import RoleRegistry
+from AgentCrew.evolution import MemoryPolicyRegistry, PromptAssembler, PromptRegistry, RoleRegistry
 
 
 class TestAgents:
@@ -179,3 +180,36 @@ def test_team_uses_versioned_role_assets(tmp_path):
     assert agent.role_info["version"] == 2
     assert agent.role_info["responsibilities"] == ["ship safe code"]
     assert agent.get_status()["role_title"] == "Developer"
+
+
+
+def test_executor_builds_evolved_runtime_context(tmp_path):
+    prompt_registry = PromptRegistry(tmp_path / "prompts.json")
+    role_registry = RoleRegistry(tmp_path / "roles.json")
+    memory_registry = MemoryPolicyRegistry(tmp_path / "memory_policies.json")
+    prompt_registry.seed()
+    role_registry.seed()
+    memory_registry.seed()
+    prompt_registry.update_template("role.developer", "Implement {task} with evolved context.")
+    assembler = PromptAssembler(
+        prompt_registry=prompt_registry,
+        role_registry=role_registry,
+        memory_policy_registry=memory_registry,
+    )
+    executor = TaskExecutor(prompt_assembler=assembler)
+    observed = {}
+
+    def handler(task):
+        observed.update(task.metadata["runtime_context"])
+        return {"done": True}
+
+    executor.register_handler("development", handler)
+    task = executor.create_task("Runtime Prompt Task", task_type="development", metadata={"role_id": "developer"})
+    executor.assign_task(task.id, "Developer-A")
+
+    result = executor.execute_task(task.id)
+
+    assert result["status"] == "ok"
+    assert result["runtime_context"]["role_id"] == "developer"
+    assert "Implement Runtime Prompt Task with evolved context." in result["runtime_context"]["prompt"]["content"]
+    assert observed["prompt"]["prompt_version"] == 2

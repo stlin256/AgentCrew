@@ -181,3 +181,18 @@ AgentCrew upstream plan --remote upstream --json
 ```
 
 A safe upstream update should happen in an isolated `agent/upstream-sync/<transaction>` branch/worktree, preserve protected evolution assets unless explicitly reviewed, and run validation gates before merging back.
+
+
+## Task Execution Prompt Context
+
+`TaskExecutor` now builds a `runtime_context` for each task before invoking a registered handler. The context includes the inferred or explicit `role_id`, the task assignee, and an assembled prompt payload when versioned prompt assets are available.
+
+```python
+executor.create_task(
+    "Implement feature",
+    task_type="development",
+    metadata={"role_id": "developer", "memory_policy_id": "memory.default"},
+)
+```
+
+Handlers can read `task.metadata["runtime_context"]` to see the role prompt, prompt versions, system prompt version, and memory policy version used for that execution.
