@@ -417,6 +417,25 @@ def cmd_evolve_prompt_propose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evolve_llm_prompt_propose(args: argparse.Namespace) -> int:
+    pipeline = EvolutionPipeline(args.workspace)
+    payload = pipeline.propose_prompt_update_with_llm(
+        args.prompt_id,
+        goal=args.goal,
+        instructions=args.instructions or "",
+        rationale=args.rationale or "",
+        risk=args.risk,
+    )
+    if args.json:
+        _print_json(payload)
+    else:
+        proposal = payload["proposal"]
+        print(f"Transaction: {payload['transaction_id']}")
+        print(f"Proposal: {proposal['proposal_id']}")
+        print(f"LLM: {proposal['metadata'].get('llm_provider')} / {proposal['metadata'].get('llm_model')}")
+    return 0
+
+
 def cmd_evolve_apply(args: argparse.Namespace) -> int:
     pipeline = EvolutionPipeline(args.workspace)
     payload = pipeline.apply_proposal(args.proposal_id, validate=not args.no_validate)
@@ -755,6 +774,19 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_prompt_propose_parser.add_argument("--workspace", default=".", help="Workspace root.")
     _add_json_flag(evolve_prompt_propose_parser)
     evolve_prompt_propose_parser.set_defaults(func=cmd_evolve_prompt_propose)
+
+    evolve_llm_prompt_propose_parser = evolve_subcommands.add_parser(
+        "llm-prompt-propose",
+        help="Use the configured LLM to draft an applicable prompt update proposal.",
+    )
+    evolve_llm_prompt_propose_parser.add_argument("prompt_id", help="Prompt id, e.g. role.developer.")
+    evolve_llm_prompt_propose_parser.add_argument("--goal", required=True, help="Proposal goal.")
+    evolve_llm_prompt_propose_parser.add_argument("--instructions", default="", help="Additional drafting instructions for the LLM.")
+    evolve_llm_prompt_propose_parser.add_argument("--rationale", default="", help="Proposal rationale.")
+    evolve_llm_prompt_propose_parser.add_argument("--risk", choices=["low", "medium", "high"], default="medium", help="Expected risk level.")
+    evolve_llm_prompt_propose_parser.add_argument("--workspace", default=".", help="Workspace root.")
+    _add_json_flag(evolve_llm_prompt_propose_parser)
+    evolve_llm_prompt_propose_parser.set_defaults(func=cmd_evolve_llm_prompt_propose)
 
     evolve_apply_parser = evolve_subcommands.add_parser("apply", help="Apply an approved proposal with a registered applicator.")
     evolve_apply_parser.add_argument("proposal_id", help="Approved proposal id.")

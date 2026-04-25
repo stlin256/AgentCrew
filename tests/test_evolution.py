@@ -698,3 +698,46 @@ def test_evolution_snapshot_fingerprints_protected_state(tmp_path):
     assert first["fingerprint"] != second["fingerprint"]
     assert any(item["path"] == "data/evolution/prompts.json" for item in second["path_states"])
     assert pipeline.ledger.summarize()["latest_status"] == "recorded"
+
+
+class DraftLLMProvider:
+    provider_name = "test-draft"
+    model = "draft-model"
+
+    def complete(self, messages, **kwargs):
+        from AgentCrew.llm import LLMResponse
+
+        return LLMResponse(
+            content="Drafted template for {task} with verification notes.",
+            provider=self.provider_name,
+            model=self.model,
+        )
+
+
+def test_pipeline_uses_llm_to_draft_prompt_proposal(tmp_path):
+    pipeline = EvolutionPipeline(
+        workspace=tmp_path,
+        ledger=EvolutionLedger(tmp_path / "ledger.jsonl"),
+        validator=PassingValidator(),
+        git_workspace=CleanGit(),
+        proposal_store=ProposalStore(tmp_path / "proposals.json"),
+        prompt_registry=PromptRegistry(tmp_path / "prompts.json"),
+        llm_provider=DraftLLMProvider(),
+    )
+    pipeline.seed_assets()
+
+    result = pipeline.propose_prompt_update_with_llm(
+        "role.developer",
+        goal="Improve developer validation behavior",
+        instructions="Mention rollback evidence.",
+        risk="low",
+    )
+
+    proposal = result["proposal"]
+    assert proposal["metadata"]["operation"] == "prompt_update"
+    assert proposal["metadata"]["template"] == "Drafted template for {task} with verification notes."
+    assert proposal["metadata"]["llm_drafted"] is True
+    assert proposal["metadata"]["llm_provider"] == "test-draft"
+    assert proposal["metadata"]["llm_model"] == "draft-model"
+    assert pipeline.ledger.summarize()["events"][-1]["phase"] == "llm-draft"
+

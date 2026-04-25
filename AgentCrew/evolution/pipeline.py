@@ -36,6 +36,7 @@ class EvolutionPipeline:
         role_registry: RoleRegistry | None = None,
         memory_policy_registry: MemoryPolicyRegistry | None = None,
         report_store: EvolutionReportStore | None = None,
+        llm_provider: Any | None = None,
     ):
         self.workspace = Path(workspace)
         self.ledger = ledger or EvolutionLedger(self.workspace / "data" / "evolution" / "ledger.jsonl")
@@ -46,6 +47,15 @@ class EvolutionPipeline:
         self.role_registry = role_registry or RoleRegistry(self.workspace / "data" / "evolution" / "roles.json")
         self.memory_policy_registry = memory_policy_registry or MemoryPolicyRegistry(self.workspace / "data" / "evolution" / "memory_policies.json")
         self.report_store = report_store or EvolutionReportStore(self.workspace / "data" / "evolution" / "reports.jsonl")
+        self.llm_provider = llm_provider
+
+    def _get_llm_provider(self):
+        if self.llm_provider is not None:
+            return self.llm_provider
+        from AgentCrew.llm import create_llm_provider
+
+        self.llm_provider = create_llm_provider()
+        return self.llm_provider
 
     def recommend_next_actions(self, limit: int = 20) -> dict[str, Any]:
         """Recommend next actions from scored evolution reports."""
@@ -522,6 +532,72 @@ class EvolutionPipeline:
         payload = {"proposal": proposal.to_dict()}
         self.ledger.append(transaction_id, "plan", "proposed", f"Created prompt update proposal for {prompt_id}", payload)
         return {"transaction_id": transaction_id, **payload}
+
+    def propose_prompt_update_with_llm(
+        self,
+        prompt_id: str,
+        goal: str,
+        instructions: str = "",
+        rationale: str = "",
+        risk: str = "medium",
+    ) -> dict[str, Any]:
+        """Use the configured LLM to draft an applicable prompt update proposal."""
+        prompt = self.prompt_registry.get(prompt_id)
+        current_template = prompt.template if prompt else ""
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You draft AgentCrew prompt templates. Return only the new prompt template text. "
+                    "Do not include markdown fences, explanations, or approval text. Preserve useful placeholders."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Prompt id: {prompt_id}\n"
+                    f"Goal: {goal}\n"
+                    f"Additional instructions: {instructions or 'None'}\n\n"
+                    f"Current template:\n{current_template}"
+                ),
+            },
+        ]
+        response = self._get_llm_provider().complete(messages)
+        template = response.content.strip()
+        if not template:
+            raise ValueError("LLM returned an empty prompt template.")
+        result = self.propose_prompt_update(
+            prompt_id,
+            template,
+            goal=goal,
+            rationale=rationale or f"LLM-drafted prompt update for {prompt_id}.",
+            risk=risk,
+        )
+        proposal = self.proposal_store.get(result["proposal"]["proposal_id"])
+        if proposal is not None:
+            proposal.metadata.update(
+                {
+                    "llm_drafted": True,
+                    "llm_provider": response.provider,
+                    "llm_model": response.model,
+                    "llm_instructions": instructions,
+                }
+            )
+            proposals = self.proposal_store.load()
+            for index, item in enumerate(proposals):
+                if item.proposal_id == proposal.proposal_id:
+                    proposals[index] = proposal
+                    break
+            self.proposal_store.save(proposals)
+            result["proposal"] = proposal.to_dict()
+        self.ledger.append(
+            result["transaction_id"],
+            "llm-draft",
+            "proposed",
+            f"LLM drafted prompt update proposal for {prompt_id}",
+            {"proposal_id": result["proposal"]["proposal_id"], "llm": response.to_dict()},
+        )
+        return result
 
 
     def propose_role_update(

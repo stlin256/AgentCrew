@@ -237,6 +237,19 @@ AgentCrew evolve apply proposal-abc123
 This extends proposal application beyond prompts while preserving the same approval requirement and ledger audit trail.
 
 
+## LLM-Drafted Prompt Proposals
+
+When an LLM provider is configured, AgentCrew can draft a prompt update and immediately place it into the same governed proposal flow:
+
+```bash
+AgentCrew evolve llm-prompt-propose role.developer --goal "Improve validation behavior" --instructions "Mention rollback evidence"
+AgentCrew evolve approve proposal-abc123 --reason "Reviewed LLM draft"
+AgentCrew evolve apply proposal-abc123
+```
+
+The LLM output is treated only as a draft. AgentCrew records the provider, model, and drafting instructions in proposal metadata, but the proposal still requires explicit approval before application.
+
+
 ## Transactional Apply and Rollback
 
 `evolve apply` now snapshots evolution asset files before mutating them. After the proposal is applied, the validation gate runs. If validation fails, AgentCrew restores the asset snapshots, returns the proposal to `approved`, and records a rollback event in the ledger.
