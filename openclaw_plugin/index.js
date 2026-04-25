@@ -12,8 +12,11 @@ function runAgentCrew(args, options = {}) {
     stdio: options.capture === false ? "inherit" : "pipe",
     env: { ...process.env, ...(options.env || {}) },
   });
+  if (result.error) {
+    throw new Error(`Failed to spawn Python for AgentCrew: ${result.error.message}`);
+  }
   if (result.status !== 0) {
-    throw new Error((result.stderr || result.stdout || "AgentCrew command failed").trim());
+    throw new Error((result.stdout || result.stderr || "AgentCrew command failed").trim());
   }
   return result.stdout || "";
 }
@@ -26,6 +29,16 @@ const commands = {
     if (!input.prompt) throw new Error("agentcrew.llm.prompt requires input.prompt");
     const args = ["llm", "prompt", input.prompt, "--json"];
     if (input.system) args.push("--system", input.system);
+    return JSON.parse(runAgentCrew(args));
+  },
+  "agentcrew.evolve.llmPromptPropose": (input = {}) => {
+    if (!input.promptId) throw new Error("agentcrew.evolve.llmPromptPropose requires input.promptId");
+    if (!input.goal) throw new Error("agentcrew.evolve.llmPromptPropose requires input.goal");
+    const args = ["evolve", "llm-prompt-propose", input.promptId, "--goal", input.goal, "--json"];
+    if (input.instructions) args.push("--instructions", input.instructions);
+    if (input.rationale) args.push("--rationale", input.rationale);
+    if (input.risk) args.push("--risk", input.risk);
+    if (input.workspace) args.push("--workspace", input.workspace);
     return JSON.parse(runAgentCrew(args));
   },
   "agentcrew.evolve.loop": (input = {}) => {

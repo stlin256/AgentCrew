@@ -8,6 +8,8 @@ https://github.com/stlin256/AgentCrew.git
 
 The repository root includes `openclaw.plugin.json`, so OpenClaw can discover the plugin entry and run the installer after cloning the repo.
 
+If OpenClaw runs in a restricted shell that cannot discover Python, set `AGENTCREW_PYTHON` to the full Python executable path before invoking plugin commands.
+
 ## What the installer does
 
 `openclaw_plugin/install.js`:
@@ -24,6 +26,7 @@ The repository root includes `openclaw.plugin.json`, so OpenClaw can discover th
 - `agentcrew.version`
 - `agentcrew.llm.config`
 - `agentcrew.llm.prompt`
+- `agentcrew.evolve.llmPromptPropose`
 - `agentcrew.evolve.loop`
 - `agentcrew.evolve.snapshot`
 
@@ -33,6 +36,7 @@ The repository root includes `openclaw.plugin.json`, so OpenClaw can discover th
 node openclaw_plugin/install.js
 node openclaw_plugin/index.js agentcrew.version
 node openclaw_plugin/index.js agentcrew.llm.prompt '{"prompt":"Summarize AgentCrew in one sentence."}'
+node openclaw_plugin/index.js agentcrew.evolve.llmPromptPropose '{"promptId":"role.developer","goal":"Improve validation behavior","instructions":"Mention rollback evidence"}'
 ```
 
 ## LLM setup

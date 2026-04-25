@@ -27,6 +27,10 @@
       "description": "Send a prompt through AgentCrew's configured LLM provider."
     },
     {
+      "name": "agentcrew.evolve.llmPromptPropose",
+      "description": "Draft a prompt evolution proposal with the configured LLM."
+    },
+    {
       "name": "agentcrew.evolve.loop",
       "description": "Run one guarded observe-score-recommend-propose evolution loop."
     },

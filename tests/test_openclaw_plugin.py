@@ -16,7 +16,9 @@ def test_openclaw_root_manifest_points_to_plugin_entry():
     assert manifest["entry"] == "openclaw_plugin/index.js"
     assert manifest["install"]["command"] == "node"
     assert "openclaw_plugin/install.js" in manifest["install"]["args"]
-    assert "agentcrew.llm.prompt" in {command["name"] for command in manifest["commands"]}
+    command_names = {command["name"] for command in manifest["commands"]}
+    assert "agentcrew.llm.prompt" in command_names
+    assert "agentcrew.evolve.llmPromptPropose" in command_names
 
 
 def test_openclaw_plugin_package_and_scripts_exist():
